@@ -161,6 +161,30 @@ export const submit = (
     chainId,
   });
 
+// ── Swap intent (Proof-Before-Swap) ────────────────────────────────────
+
+import { SWAP_INTENT_CIRCUIT_ID as SWAP_INTENT_CIRCUIT } from "./swap-intent.js";
+export {
+  SWAP_INTENT_CIRCUIT_ID,
+  intentField,
+  swapIntentBinding,
+  swapIntentWitness,
+} from "./swap-intent.js";
+export type {
+  SwapIntentConnection,
+  SwapIntentWitness,
+} from "./swap-intent.js";
+
+/** Prove a swap intent with swap-intent-v1 (same Lemma client as prove()). */
+export const proveSwapIntent = (
+  client: LemmaClient,
+  circuitWitness: import("./swap-intent.js").SwapIntentWitness,
+): Promise<ProveOutput> =>
+  prover.prove(client, {
+    circuitId: SWAP_INTENT_CIRCUIT,
+    witness: circuitWitness,
+  });
+
 // ── Client factory ─────────────────────────────────────────────────────
 
 export const connect = (apiBase: string) => (apiKey: string): LemmaClient =>

@@ -24,3 +24,23 @@ export type {
   X402Network,
 } from "./pay-types.js";
 export { nodeSigner } from "./node-signer.js";
+export {
+  BASE_SEPOLIA_CHAIN_ID,
+  encodeSwapIntent,
+  hashSwapIntent,
+  hashesEqual,
+  normalizeSwapIntent,
+  swapIntentHash,
+} from "./swap-intent.js";
+export type { SwapIntent, SwapIntentInput } from "./swap-intent.js";
+export { gateSwapIntent, wrapSignerWithProof } from "./wrap-signer-with-proof.js";
+export type { SwapGateError } from "./wrap-signer-with-proof.js";
+export type {
+  GateableSigner,
+  SwapGateErrorCode,
+  SwapGateVerify,
+  SwapGateVerifyResult,
+  SwapIntentResolver,
+  SwapIntentSignerBridge,
+  WrapSignerWithProofOptions,
+} from "./wrap-signer-with-proof.js";

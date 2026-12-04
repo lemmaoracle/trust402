@@ -105,14 +105,54 @@ paymentFetch = wrapFetchWithPayment(proofFetch, x402Client)
 
 If the proof fails (e.g. spend limit exceeded), the request is rejected before payment is attempted.
 
+### Proof-Before-Swap (Uniswap integration)
+
+The same proof layer gates trades, not just payments. A swap runs the Uniswap
+Trading API quote/swap flow, but it never signs on its own — it signs through
+`wrapSignerWithProof` (`packages/protocol/src/wrap-signer-with-proof.ts`):
+
+```
+signTypedData (Permit2 approval, Permit2 payment, UniswapX order) ─┐
+signTransaction                                            ─┴→ gate → nodeSigner
+```
+
+Before returning any signature, the gate:
+
+1. resolves the **swap intent** for the request and checks it is the proven one
+   (normalized keccak hash match), not expired, recipient is the agent's own
+   wallet, and `usdAmount <= usdLimit`;
+2. verifies the `swap-intent-v1` proof bound to that intent hash.
+
+Anything else (mismatch, expiry, wrong recipient, over limit, failed proof, or
+no intent) fails closed: no signature is produced.
+
+The trade-specific object is the **swap intent**
+(`packages/protocol/src/swap-intent.ts`): `chainId`, `sellToken`, `buyToken`,
+`amountInMax`, `minAmountOut`, `recipient`, `validUntil`, `deadline`,
+`usdAmount`, `usdLimit` (USD cents). The proof is bound to the intent hash, not
+to the outer signature digest — Permit2 and UniswapX have different typed-data
+shapes, so binding to the intent hash is the one gate that works for both.
+
 ### Circuits
 
 | Circuit ID | Package | Purpose |
 |---|---|---|
 | `agent-identity-v1` | `@trust402/identity` | Proves credential validity (not expired, not revoked) |
 | `role-spend-limit-v1` | `@trust402/roles` | Proves agent role + spend limit satisfy payment gate |
+| `swap-intent-v1` | `@trust402/roles` | Proves role + USD ceiling and binds the proof to a public swap intent hash |
 
-Both use Groth16 with BN254. Poseidon hash inside the circuit; SHA-256 with top-nibble masking outside.
+All use Groth16 with BN254. Poseidon hash inside the circuit; SHA-256 with top-nibble masking outside.
+
+`swap-intent-v1` (`packages/roles/circuits/src/swap-intent.circom`) takes the
+swap intent hash as a **public input** and binds it to a private
+`attemptedSpend` (the quote-time USD amount) via
+`Poseidon4(intentHash, attemptedSpend, intentSalt, nowSec) === intentBinding`.
+Because `intentHash` is public and passed through unchanged, a verifier can
+reject a proof presented with a different intent hash than the one it proved —
+a proof for one trade cannot be reused for another. Build it with
+`pnpm --filter circuits build:swap-intent` after `pnpm --filter circuits build`.
+
+See `FEEDBACK.md` for Uniswap Trading API feedback collected during the build.
 
 ## License
 
