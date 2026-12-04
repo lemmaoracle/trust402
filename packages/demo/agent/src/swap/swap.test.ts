@@ -95,6 +95,11 @@ describe("buildSwapBody", () => {
     expect(body).not.toHaveProperty("signature");
   });
 
+  it("drops a null permitData so /swap does not receive it", () => {
+    const body = buildSwapBody({ ...quote(), permitData: null });
+    expect(body).not.toHaveProperty("permitData");
+  });
+
   it("includes signature and permitData together", () => {
     const body = buildSwapBody(quote(), {
       signature: "0xsig",
