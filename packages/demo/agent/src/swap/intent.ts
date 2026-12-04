@@ -8,7 +8,7 @@
  */
 import type { SwapIntent } from "@trust402/protocol";
 import { hashSwapIntent, normalizeSwapIntent } from "@trust402/protocol";
-import type { ClassicQuote } from "./trading-api.js";
+import { quoteOutput, type ClassicQuote } from "./trading-api.js";
 
 /** USDC has 6 decimals; WETH has 18. */
 const USDC_DECIMALS = 6;
@@ -49,29 +49,30 @@ export const minAmountOutFromQuote = (
 
 export const intentFromQuote = (
   input: IntentFromQuoteInput,
-  quote: Pick<ClassicQuote, "output">,
-): SwapIntent =>
-  normalizeSwapIntent({
+  quote: ClassicQuote,
+): SwapIntent => {
+  const output = quoteOutput(quote);
+  return normalizeSwapIntent({
     chainId: input.chainId,
     sellToken: input.sellToken,
     buyToken: input.buyToken,
     amountInMax: input.amountIn,
-    minAmountOut: minAmountOutFromQuote(quote.output, input.slippage),
+    minAmountOut: minAmountOutFromQuote(output, input.slippage),
     recipient: input.recipient,
     validUntil: input.nowSec + input.ttlSeconds,
     deadline: input.nowSec + input.ttlSeconds,
-    usdAmount: String(Math.round(usdCentsFromUsdcOut(quote.output))),
+    usdAmount: String(Math.round(usdCentsFromUsdcOut(output))),
     usdLimit: String(input.usdLimitCents),
     salt: input.salt,
   });
+  };
 
 /**
  * Re-compute the USD value from the quote right before signing so the gate can
  * refuse if the quote moved since the intent was built.
  */
-export const usdCentsForQuote = (
-  quote: Pick<ClassicQuote, "output">,
-): number => Math.round(usdCentsFromUsdcOut(quote.output));
+export const usdCentsForQuote = (quote: ClassicQuote): number =>
+  Math.round(usdCentsFromUsdcOut(quoteOutput(quote)));
 
 export const intentHashOf = (intent: SwapIntent): `0x${string}` =>
   hashSwapIntent(intent);

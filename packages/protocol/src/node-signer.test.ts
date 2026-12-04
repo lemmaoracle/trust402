@@ -40,8 +40,15 @@ describe("nodeSigner", () => {
     expect(signer.address).toBe(EXPECTED_ADDRESS);
   });
 
-  it("answers eth_chainId with Base Sepolia (0x14a34)", async () => {
+  it("defaults eth_chainId to Unichain Sepolia (0x515)", async () => {
     const signer = nodeSigner(PRIVATE_KEY);
+    await expect(signer.provider.request({ method: "eth_chainId" })).resolves.toBe(
+      "0x515",
+    );
+  });
+
+  it("reports a configured chain", async () => {
+    const signer = nodeSigner(PRIVATE_KEY, { chainId: 84532 });
     await expect(signer.provider.request({ method: "eth_chainId" })).resolves.toBe(
       "0x14a34",
     );

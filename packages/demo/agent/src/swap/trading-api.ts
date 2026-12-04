@@ -1,9 +1,13 @@
 /**
  * Uniswap Trading API client for the demo agent.
  *
- * Flow (CLASSIC only on testnets): /check_approval → /quote → /swap → send on
- * our own RPC → poll /swaps. The agent never signs here: every signature goes
- * through the proof-gated signer it is given (`wrapSignerWithProofWithLedger`).
+ * Flow (CLASSIC on testnets): /check_approval → /quote → /swap → send on our
+ * own RPC. The agent never signs here: every signature goes through the
+ * proof-gated signer it is given (`wrapSignerWithProofWithLedger`).
+ *
+ * Chain: Unichain Sepolia (1301). Tokens are the ones with real liquidity on
+ * that chain — the WETH predeploy and the canonical USDC. A second USDC address
+ * exists there but has no route, so it is deliberately not used.
  *
  * Headers per the swap-integration skill: x-api-key, universal-router 2.0, and
  * x-agent-info with decision_origin "autonomous" (this agent decides itself).
@@ -11,15 +15,21 @@
 
 export const TRADING_API_BASE = "https://trade-api.gateway.uniswap.org/v1";
 
-/** Base Sepolia. Testnets are CLASSIC only; UniswapX is not available. */
-export const BASE_SEPOLIA = 84532;
+/** Unichain Sepolia. Testnets are CLASSIC only; UniswapX is not available. */
+export const UNICHAIN_SEPOLIA = 1301;
+export const WETH_UNICHAIN_SEPOLIA = "0x4200000000000000000000000000000000000006";
+export const USDC_UNICHAIN_SEPOLIA = "0x31d0220469e10c4E71834a79b1f276d740d3768F";
 
-export const WETH_BASE_SEPOLIA = "0x4200000000000000000000000000000000000006";
-export const USDC_BASE_SEPOLIA = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+/**
+ * Base Sepolia keeps its constants for reference; it is not the demo chain
+ * because the Trading API does not return a route there.
+ */
+export const BASE_SEPOLIA = 84532;
 
 export type TradingApiConfig = Readonly<{
   apiKey: string;
   apiBase?: string;
+  /** Defaults to Unichain Sepolia. */
   chainId?: number;
   /** Injected for tests. */
   fetch?: typeof fetch;
@@ -34,15 +44,37 @@ export type QuoteRequest = Readonly<{
   slippageTolerance?: number;
 }>;
 
+export type ClassicQuoteAmount = Readonly<{
+  amount: string;
+  token: string;
+  recipient: string;
+  minimumAmount: string;
+}>;
+
+/**
+ * The API's /quote response. The live CLASSIC body is
+ * `{routing, permitData?, permitTransaction?, quote: {output: {amount,…}, …}}`
+ * and /swap takes this whole body (spread at the top level, not nested again).
+ */
 export type ClassicQuote = Readonly<{
   routing: "CLASSIC";
-  /** Expected output amount (base units) for CLASSIC. */
-  output: string;
-  /** Hop counts / route summary, for display only. */
-  route?: ReadonlyArray<Readonly<{ tokenIn: string; tokenOut: string; poolFee?: string }>>;
-  quoteId?: string;
-  /** EIP-712 permit message the caller must sign when present. */
-  permit?: Readonly<Record<string, unknown>>;
+  requestId?: string;
+  isTokenApprovalApplicable?: boolean;
+  /** Permit2 message to sign when the swap needs one. */
+  permitData?: Readonly<Record<string, unknown>>;
+  permitTransaction?: Readonly<{ to: string; data: string; value?: string; chainId?: number }>;
+  quote: Readonly<{
+    chainId?: number;
+    swapper?: string;
+    tradeType?: string;
+    route?: ReadonlyArray<Readonly<Record<string, unknown>>>;
+    /** `{amount, token, recipient, minimumAmount}` in base units. */
+    output: ClassicQuoteAmount;
+    slippage?: unknown;
+    quoteId?: string;
+    routeString?: string;
+    [key: string]: unknown;
+  }>;
   /** Some quotes carry the swap tx directly and skip /swap. */
   swapTransaction?: Readonly<{ to: string; data: string; value?: string; chainId?: number }>;
 }>;
@@ -114,7 +146,7 @@ export const quote = (
   cfg: TradingApiConfig,
   req: QuoteRequest,
 ): Promise<ClassicQuote> => {
-  const chainId = cfg.chainId ?? BASE_SEPOLIA;
+  const chainId = cfg.chainId ?? UNICHAIN_SEPOLIA;
   return post<ClassicQuote>(cfg, "/quote", {
     swapper: req.swapper,
     tokenIn: req.tokenIn,
@@ -152,6 +184,9 @@ export const swap = (
   permit?: Readonly<{ signature: string; permitData: Readonly<Record<string, unknown>> }>,
 ): Promise<SwapResponse> =>
   post<SwapResponse>(cfg, "/swap", buildSwapBody(q, permit));
+
+/** Output amount in base units from the quote's nested output. */
+export const quoteOutput = (q: ClassicQuote): string => q.quote.output.amount;
 
 /** How long until the quote is too old to sign (the API uses short TTLs). */
 export const QUOTE_TTL_SECONDS = 30;

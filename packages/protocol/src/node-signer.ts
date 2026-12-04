@@ -9,6 +9,7 @@
  */
 import { privateKeyToAccount } from "viem/accounts";
 import { type Signer } from "./pay-fetch.js";
+import { UNICHAIN_SEPOLIA_CHAIN_ID } from "./swap-intent.js";
 
 /**
  * Create a Signer for Node.js from a hex private key.
@@ -17,7 +18,16 @@ import { type Signer } from "./pay-fetch.js";
  * this Signer exposes signTypedData directly (the payFetch path) and reports
  * eth_signTypedData_v4 as unavailable if it is ever called.
  */
-export const nodeSigner = (privateKey: string): Signer => {
+export type NodeSignerOptions = Readonly<{
+  /** Chain the signer reports from eth_chainId. Default: Unichain Sepolia. */
+  chainId?: number;
+}>;
+
+export const nodeSigner = (
+  privateKey: string,
+  options?: NodeSignerOptions,
+): Signer => {
+  const chainIdHex = `0x${(options?.chainId ?? UNICHAIN_SEPOLIA_CHAIN_ID).toString(16)}`;
   const account = privateKeyToAccount(privateKey as `0x${string}`);
   return {
     address: account.address,
@@ -28,7 +38,7 @@ export const nodeSigner = (privateKey: string): Signer => {
               new Error("eth_signTypedData_v4 not available (use signTypedData)"),
             )
           : method === "eth_chainId"
-            ? Promise.resolve("0x14a34")
+            ? Promise.resolve(chainIdHex)
             : method === "eth_accounts"
               ? Promise.resolve([account.address])
               : Promise.reject(

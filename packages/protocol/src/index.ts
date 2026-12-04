@@ -24,8 +24,10 @@ export type {
   X402Network,
 } from "./pay-types.js";
 export { nodeSigner } from "./node-signer.js";
+export type { NodeSignerOptions } from "./node-signer.js";
 export {
   BASE_SEPOLIA_CHAIN_ID,
+  UNICHAIN_SEPOLIA_CHAIN_ID,
   encodeSwapIntent,
   hashSwapIntent,
   hashSwapIntentFields,
