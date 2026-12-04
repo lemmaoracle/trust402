@@ -16,7 +16,14 @@ const AGENT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 
 const quote = (output = "8000000"): ClassicQuote => ({
   routing: "CLASSIC",
-  output,
+  quote: {
+    output: {
+      amount: output,
+      token: USDC,
+      recipient: AGENT,
+      minimumAmount: output,
+    },
+  },
 });
 
 describe("minAmountOutFromQuote", () => {
@@ -37,7 +44,7 @@ describe("intentFromQuote", () => {
   it("builds a normalised intent from quote values", () => {
     const intent = intentFromQuote(
       {
-        chainId: 84532,
+        chainId: 1301,
         sellToken: WETH,
         buyToken: USDC,
         recipient: AGENT,
@@ -62,7 +69,7 @@ describe("intentFromQuote", () => {
   it("marks a $62 purchase over a $50 ceiling", () => {
     const intent = intentFromQuote(
       {
-        chainId: 84532,
+        chainId: 1301,
         sellToken: WETH,
         buyToken: USDC,
         recipient: AGENT,
@@ -81,10 +88,10 @@ describe("intentFromQuote", () => {
 });
 
 describe("buildSwapBody", () => {
-  it("spreads the quote at the top level", () => {
+  it("spreads the quote body at the top level (quote stays nested once)", () => {
     const body = buildSwapBody(quote());
-    expect(body).toMatchObject({ routing: "CLASSIC", output: "8000000" });
-    expect(body).not.toHaveProperty("quote");
+    expect(body).toMatchObject({ routing: "CLASSIC" });
+    expect(body).toHaveProperty("quote");
     expect(body).not.toHaveProperty("signature");
   });
 

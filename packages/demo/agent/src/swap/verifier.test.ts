@@ -32,11 +32,16 @@ const artifact = (): IdentityArtifact =>
 const intent = (output: string) =>
   intentFromQuote(
     {
-      chainId: 84532, sellToken: WETH, buyToken: USDC, recipient: AGENT,
+      chainId: 1301, sellToken: WETH, buyToken: USDC, recipient: AGENT,
       amountIn: "1", quoteOutput: output, slippage: 0.005,
       usdLimitCents: 5000, nowSec: NOW, ttlSeconds: 30, salt: "9",
     },
-    { output },
+    {
+      routing: "CLASSIC",
+      quote: {
+        output: { amount: output, token: USDC, recipient: AGENT, minimumAmount: output },
+      },
+    },
   );
 
 const proofFor = (i: ReturnType<typeof intent>): ProveOutput => ({

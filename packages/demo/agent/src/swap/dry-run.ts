@@ -67,7 +67,7 @@ export const dryRunIntake = async (input: Readonly<{
   const nowSec = Math.floor(Date.now() / 1000);
   const intent: SwapIntent = intentFromQuote(
     {
-      chainId: 84532,
+      chainId: 1301,
       sellToken: WETH,
       buyToken: USDC,
       recipient: account.address,
@@ -79,7 +79,17 @@ export const dryRunIntake = async (input: Readonly<{
       ttlSeconds: 3600,
       salt: "7",
     },
-    { output: input.quoteOutputUsdc },
+    {
+      routing: "CLASSIC",
+      quote: {
+        output: {
+          amount: input.quoteOutputUsdc,
+          token: "0x31d0220469e10c4E71834a79b1f276d740d3768F",
+          recipient: account.address,
+          minimumAmount: input.quoteOutputUsdc,
+        },
+      },
+    },
   );
 
   const ledger = input.ledger ?? createInMemoryLedger();

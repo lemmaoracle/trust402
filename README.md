@@ -211,11 +211,17 @@ without direnv. The demo needs `UNISWAP_API_KEY` for the swap path; copy
 `SWAP_LEDGER_PATH` / `SWAP_REGISTRY_PATH` persist the one-time-use ledger and
 the commitment registry across runs.
 
+The Swap demo runs on **Unichain Sepolia (1301)** — the Trading API routes
+WETH→USDC there (Base Sepolia returns no route). The agent wallet needs a little
+test ETH for gas, plus WETH and USDC (`0x31d0220469e10c4E71834a79b1f276d740d3768F`;
+the other USDC listed for that chain has no liquidity). Optional
+`UNICHAIN_SEPOLIA_RPC_URL` (default `https://sepolia.unichain.org`).
+
 Verify the quote before the demo:
 
 ```bash
 cd packages/demo/agent
-pnpm check-quote          # 0.0025 WETH -> USDC on Base Sepolia
+pnpm check-quote          # 0.0025 WETH -> USDC on Unichain Sepolia
 pnpm check-quote 0.01
 ```
 

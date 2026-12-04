@@ -8,7 +8,7 @@
  */
 import { createWalletClient, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { baseSepolia } from "viem/chains";
+import { defineChain } from "viem";
 import type { IdentityArtifact } from "@trust402/protocol";
 import {
   cumulativeGuard,
@@ -24,6 +24,7 @@ import {
   buildSwapBody,
   checkApproval,
   quote,
+  quoteOutput,
   quoteValidUntil,
   swap,
   type ClassicQuote,
@@ -32,8 +33,19 @@ import {
 import {
   intentFromQuote,
   minAmountOutFromQuote,
-  usdCentsForQuote,
+  usdCentsFromUsdcOut,
 } from "./intent.js";
+
+/** Unichain Sepolia, minimal config for sending a raw tx. */
+export const unichainSepolia = defineChain({
+  id: 1301,
+  name: "Unichain Sepolia",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: { default: { http: ["https://sepolia.unichain.org"] } },
+  blockExplorers: {
+    default: { name: "Unichain Sepolia", url: "https://sepolia-explorer.unichain.org" },
+  },
+});
 
 export type SwapRunnerDeps = Readonly<{
   cfg: TradingApiConfig;
@@ -90,10 +102,10 @@ export const runGatedSwap = async (
   const account = privateKeyToAccount(deps.privateKey);
   const wallet = createWalletClient({
     account,
-    chain: baseSepolia,
+    chain: unichainSepolia,
     transport: http(deps.rpcUrl),
   });
-  const chainId = deps.cfg.chainId ?? 84532;
+  const chainId = deps.cfg.chainId ?? 1301;
 
   const approval = await checkApproval(deps.cfg, {
     walletAddress: account.address,
@@ -133,7 +145,7 @@ export const runGatedSwap = async (
       buyToken: req.buyToken,
       recipient: account.address,
       amountIn: req.amountIn,
-      quoteOutput: q.output,
+      quoteOutput: quoteOutput(q),
       slippage: req.slippage ?? 0.5,
       usdLimitCents: deps.gate.maxSpend,
       nowSec: nowSec(deps),
@@ -164,7 +176,7 @@ export const runGatedSwap = async (
       confirmUsd: (input) => {
         const out = deps.quoteOutputFor(intent);
         return Promise.resolve(
-          out !== undefined && usdCentsForQuote({ output: out }) === Number(input.usdAmount)
+          out !== undefined && usdCentsFromUsdcOut(out) === Number(input.usdAmount)
             ? { ok: true }
             : { ok: false, reason: "quote moved since the intent was built" },
         );
@@ -218,14 +230,15 @@ const signPermit = async (
   signer: PermitSigner,
   q: ClassicQuote,
 ): Promise<Readonly<{ signature: string; permitData: Record<string, unknown> }> | undefined> => {
-  if (q.permit === undefined) return undefined;
-  const p = q.permit as Readonly<{
-    domain: never;
-    types: never;
-    primaryType: string;
-    message: never;
-    permitData: Record<string, unknown>;
-  }>;
+  const p = q.permitData as
+    | Readonly<{
+        domain: never;
+        types: never;
+        primaryType: string;
+        message: never;
+      }>
+    | undefined;
+  if (p === undefined) return undefined;
   const signature = await signer.signTypedData?.({
     domain: p.domain,
     types: p.types,
@@ -234,7 +247,7 @@ const signPermit = async (
   } as never);
   return signature === undefined
     ? undefined
-    : { signature, permitData: p.permitData };
+    : { signature, permitData: q.permitData as Record<string, unknown> };
 };
 
 /** Largest the agent is willing to pay for a purchase, in USD cents. */

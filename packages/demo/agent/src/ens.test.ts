@@ -31,6 +31,7 @@ const baseEnv: EnvConfig = {
   issuerEnsName: "issuer.trust402.eth",
   resolvedAgentAddress: undefined,
   resolvedIssuerAddress: undefined,
+  unichainSepoliaRpcUrl: "https://sepolia.unichain.org",
   uniswapApiKey: undefined,
   swapLedgerPath: undefined,
   swapRegistryPath: undefined,
