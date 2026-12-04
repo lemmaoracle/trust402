@@ -223,3 +223,105 @@ describe("wrapFetchWithProof", () => {
     expect(response.status).toBe(200);
   });
 });
+
+describe("wrapFetchWithProof payment gate", () => {
+  const API_BASE = "https://trust402.lemma.workers.dev";
+  const PROOFS_URL = `${API_BASE}/v1/proofs`;
+  const USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+  const PAY_TO = `0x${"1".repeat(40)}`;
+
+  const res402 = (): Response =>
+    new Response("", {
+      status: 402,
+      headers: {
+        "X-PAYMENT-REQUIREMENTS": JSON.stringify({
+          scheme: "exact",
+          network: "base-sepolia",
+          maxAmountRequired: "5000",
+          payTo: PAY_TO,
+          asset: USDC,
+          resource: PROOFS_URL,
+          description: "proof submission",
+          mimeType: "application/json",
+          maxTimeoutSeconds: 60,
+          extra: { name: "USDC", version: "2" },
+        }),
+      },
+    });
+
+  const signer = (address: string) => {
+    const signTypedData = vi.fn().mockResolvedValue(`0x${"ab".repeat(65)}`);
+    return { signTypedData, signer: { provider: { request: vi.fn() }, address, signTypedData } };
+  };
+
+  it("leaves a 402 unpaid when no payment signer is configured", async () => {
+    const { wrapFetchWithProof } = await import("./wrap-fetch-with-proof.js");
+    const baseFetch = vi.fn().mockResolvedValue(res402());
+    const wrapped = wrapFetchWithProof(baseFetch, sampleArtifact, sampleGate, mockClient, {
+      payment: { apiBase: API_BASE },
+    });
+
+    const out = await wrapped(PROOFS_URL, { method: "POST", body: "{}" });
+
+    expect(out.status).toBe(402);
+    expect(baseFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("pays a guarded 402 after the proof succeeds", async () => {
+    const { wrapFetchWithProof } = await import("./wrap-fetch-with-proof.js");
+    const paid = new Response("ok", { status: 200 });
+    const baseFetch = vi
+      .fn()
+      .mockResolvedValueOnce(res402())
+      .mockResolvedValueOnce(paid);
+    const { signer: s, signTypedData } = signer(`0x${"a".repeat(40)}`);
+    const getSigner = vi.fn().mockResolvedValue(s);
+
+    const out = await wrapFetchWithProof(
+      baseFetch,
+      sampleArtifact,
+      sampleGate,
+      mockClient,
+      { payment: { apiBase: API_BASE, getSigner } },
+    )(PROOFS_URL, { method: "POST", body: "{}" });
+
+    expect(out).toBe(paid);
+    expect(baseFetch).toHaveBeenCalledTimes(2);
+    expect(signTypedData).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not pay a 402 whose payTo is not pinned", async () => {
+    const { wrapFetchWithProof } = await import("./wrap-fetch-with-proof.js");
+    const baseFetch = vi.fn().mockResolvedValue(res402());
+    const { signer: s, signTypedData } = signer(`0x${"a".repeat(40)}`);
+    const getSigner = vi.fn().mockResolvedValue(s);
+
+    const out = await wrapFetchWithProof(
+      baseFetch,
+      sampleArtifact,
+      sampleGate,
+      mockClient,
+      { payment: { apiBase: API_BASE, getSigner, allowedPayTo: `0x${"9".repeat(40)}` } },
+    )(PROOFS_URL, { method: "POST", body: "{}" });
+
+    expect(out.status).toBe(402);
+    expect(getSigner).not.toHaveBeenCalled();
+    expect(signTypedData).not.toHaveBeenCalled();
+  });
+
+  it("never reaches payment when the proof fails", async () => {
+    mockRoleProve.mockRejectedValueOnce(new Error("Circuit error"));
+    const { wrapFetchWithProof } = await import("./wrap-fetch-with-proof.js");
+    const baseFetch = vi.fn();
+    const getSigner = vi.fn();
+
+    await expect(
+      wrapFetchWithProof(baseFetch, sampleArtifact, sampleGate, mockClient, {
+        payment: { apiBase: API_BASE, getSigner },
+      })(PROOFS_URL, { method: "POST", body: "{}" }),
+    ).rejects.toThrow("Role proof generation failed");
+
+    expect(baseFetch).not.toHaveBeenCalled();
+    expect(getSigner).not.toHaveBeenCalled();
+  });
+});
