@@ -5,7 +5,9 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -22,9 +24,9 @@
     "lint:fix": "eslint src/ --fix"
   },
   "dependencies": {
-    "@lemmaoracle/agent": "^0.0.24-alpha.1",
-    "@lemmaoracle/sdk": "^0.0.23",
-    "@lemmaoracle/spec": "^0.0.22"
+    "@lemmaoracle/agent": "^0.0.35",
+    "@lemmaoracle/sdk": "^0.1.3",
+    "@lemmaoracle/spec": "^0.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

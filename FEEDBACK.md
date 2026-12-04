@@ -47,6 +47,13 @@ API (ETHGlobal Agentic Markets, Continuity Track). Updated as we go.
   path and whether plain public pools need anything beyond `x-api-key` is not
   obvious from the portal.
 
+## Lemma SDK
+- Pinning `@lemmaoracle/sdk` to `0.0.23` made proving fail with
+  "Failed to fetch circuit artifact: ipfs://…": that version only resolves
+  artifacts from `ipfs.io`. `0.1.3` tries `artifacts.lemma.workers.dev/ipfs/`
+  first and then falls back across gateways, so a freshly registered circuit
+  proves immediately. Upgrading also required `@lemmaoracle/spec@0.1.0`.
+
 ## Permit2 / swap signing
 - The `signature` + `permitData` pairing (both present or both omitted, and
   `permitData: null` must be dropped entirely) is subtle; a worked example for

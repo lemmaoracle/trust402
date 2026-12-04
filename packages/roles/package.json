@@ -5,7 +5,9 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -22,12 +24,13 @@
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
     "register": "tsx scripts/register-circuit.ts",
-    "deploy-verifier": "cd circuits && pnpm deploy-verifier"
+    "deploy-verifier": "cd circuits && pnpm deploy-verifier",
+    "register:swap-intent": "tsx scripts/register-swap-intent.ts"
   },
   "dependencies": {
-    "@lemmaoracle/agent": "^0.0.24-alpha.1",
-    "@lemmaoracle/sdk": "^0.0.23",
-    "@lemmaoracle/spec": "^0.0.22"
+    "@lemmaoracle/agent": "^0.0.35",
+    "@lemmaoracle/sdk": "^0.1.3",
+    "@lemmaoracle/spec": "^0.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
