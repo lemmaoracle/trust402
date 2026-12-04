@@ -8,7 +8,11 @@ It equips AI agents with ZK-proof artifacts: committing their credential via Pos
 
 While this implementation uses Groth16/Poseidon, the underlying Lemma protocol is algorithm-agnostic: developers can register arbitrary ZK circuits (Circom, Halo2, etc.) and swap commitment schemes (Poseidon2, Rescue-Prime, lattice-hash) without protocol-level changes.
 
-The result: agents can autonomously pay for data, but only within cryptographically enforced constraints. No valid proof, no payment. Every transaction is backed by an on-chain attestation, currently deployed on Base Sepolia with mainnet deployment ready.
+Two deployments share this layer: the payment demo runs on Base Sepolia, and the
+**Proof-Before-Swap** demo (this event) runs on **Unichain Sepolia** — the Trading
+API routes WETH→USDC there, whereas Base Sepolia returns no route.
+
+The result: agents can autonomously pay (and trade) within cryptographically enforced constraints. No valid proof, no payment. Every transaction is backed by an on-chain attestation, currently deployed on Base Sepolia with mainnet deployment ready.
 
 ## Packages
 
@@ -232,7 +236,12 @@ pnpm check-quote          # 0.0025 WETH -> USDC on Unichain Sepolia
 pnpm run-swap 0.00027     # real proof-gated swap (~$8 USDC)
 ```
 
-`run-swap` runs the whole path live: `/check_approval` → `/quote` → intent →
+`pnpm scenario` runs the full narrated demo (phase banners, contract box, quote card,
+proof gate, and the refused basket). `pnpm scenario --dry` runs the same beats at
+rehearsal speed with no chain I/O, so you can rehearse the recording. Tune pacing
+via `packages/demo/agent/src/pacing.ts` (`DEMO_PACE` scales all waits).
+
+`run-swap` runs a single swap live: `/check_approval` → `/quote` → intent →
 `swap-intent-v1` proof (Lemma) → gate → sign → `/swap` → send. A trade over the
 mandate is refused with `USD_LIMIT_EXCEEDED` before any proof is generated.
 

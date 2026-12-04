@@ -54,7 +54,7 @@ const displaySuccessfulPayment = (): void => {
   console.log(chalk.cyan("\n━━━ Payment 1: Successful ━━━\n"));
   console.log(`  Amount:   $0.01 USDC`);
   console.log(`  Method:   GET /ir/2026q1`);
-  console.log(`  Network:  Base Sepolia (eip155:84532)`);
+  console.log(`  Network:  Unichain Sepolia (eip155:1301)`);
   console.log(`  Status:   ${chalk.bgGreen.black.bold(" ✓ Paid ")}`);
 };
 
@@ -62,7 +62,7 @@ const displayFailedPayment = (env: EnvConfig): void => {
   console.log(chalk.cyan("\n━━━ Payment 2: Budget Enforcement ━━━\n"));
   console.log(`  Amount:   $500.00 USDC`);
   console.log(`  Method:   POST /contract`);
-  console.log(`  Network:  Base Sepolia (eip155:84532)`);
+  console.log(`  Network:  Unichain Sepolia (eip155:1301)`);
   console.log(`  Status:   ${chalk.bgRed.white.bold(" ✗ Rejected ")} (✓ Expected)`);
   console.log(`  Reason:   Budget exceeded: $500.00 > ${formatUsd(env.maxSpend)} spend limit`);
   console.log(chalk.bgGreen.black.bold(`  ✓ Budget enforcement working — payment blocked by role-spend-limit-v1 proof  `));

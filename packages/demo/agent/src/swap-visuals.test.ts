@@ -1,0 +1,41 @@
+import { describe, it, expect } from "vitest";
+import { bar, budgetLine, shortAddr, usd } from "./swap-visuals.js";
+import { PACING, ms, scaleFor } from "./pacing.js";
+import { refusalMessage } from "./scenario.js";
+
+describe("show visuals", () => {
+  it("budget bar fills in proportion and never overflows", () => {
+    expect(bar(0, 5000, 10, "━", "─")).toBe("──────────");
+    expect(bar(5000, 5000, 10, "━", "─")).toBe("━━━━━━━━━━");
+    expect(bar(99999, 5000, 10, "━", "─")).toBe("━━━━━━━━━━");
+    expect(bar(2500, 5000, 10, "━", "─")).toBe("━━━━━─────");
+  });
+
+  it("budget line shows the spent and cap figures", () => {
+    const line = budgetLine(810, 5000);
+    expect(line).toContain("$8.10");
+    expect(line).toContain("$50.00");
+  });
+
+  it("shortens addresses to 6…4 and leaves short strings alone", () => {
+    expect(shortAddr("0x6C91105A1cAA44dB2Fba5cC3B731231a6ccD17ff")).toBe("0x6C91…17ff");
+    expect(shortAddr("0x1234")).toBe("0x1234");
+  });
+
+  it("formats USD cents", () => {
+    expect(usd(810)).toBe("$8.10");
+    expect(usd(6200)).toBe("$62.00");
+  });
+
+  it("refusal message maps the cap codes to the soft ask-back", () => {
+    expect(refusalMessage("USD_LIMIT_EXCEEDED")).toContain("Raise the limit, or order just one?");
+    expect(refusalMessage("CUMULATIVE_LIMIT_EXCEEDED")).toContain("Raise the limit");
+  });
+});
+
+describe("pacing", () => {
+  it("dry mode is faster than film mode but keeps the same beats", () => {
+    expect(scaleFor("dry")).toBeLessThan(scaleFor("film"));
+    expect(ms(PACING.gateBeatMs, "dry")).toBeLessThan(PACING.gateBeatMs);
+  });
+});
