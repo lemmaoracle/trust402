@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build": "bash scripts/build.sh",
+    "build:swap-intent": "bash scripts/build-swap-intent.sh",
     "deploy-verifier": "forge script script/Deploy.s.sol --rpc-url base_sepolia --broadcast"
   },
   "keywords": [],
