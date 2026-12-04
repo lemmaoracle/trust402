@@ -202,6 +202,23 @@ cd packages/demo/agent
 npx tsx -e 'import("./src/swap/dry-run.js").then(m=>m.dryRunIntake({note:"detergent",quoteOutputUsdc:"8000000"}).then(r=>console.log(r.stage, r.reason??"", r.intent.usdAmount)))'
 ```
 
+### Configuration
+
+Secrets go in `.env` or `.envrc` (both git-ignored). `.envrc` may use direnv's
+`export KEY=value` form — the demo loader strips `export`, so it works with or
+without direnv. The demo needs `UNISWAP_API_KEY` for the swap path; copy
+`.envrc.example` to `.envrc` and paste the key. Optional
+`SWAP_LEDGER_PATH` / `SWAP_REGISTRY_PATH` persist the one-time-use ledger and
+the commitment registry across runs.
+
+Verify the quote before the demo:
+
+```bash
+cd packages/demo/agent
+pnpm check-quote          # 0.0025 WETH -> USDC on Base Sepolia
+pnpm check-quote 0.01
+```
+
 ### Continuity
 
 This repository already contained the x402 trust layer (`@trust402/roles`,

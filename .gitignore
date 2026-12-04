@@ -69,6 +69,9 @@ web_modules/
 .env
 .env.*
 !.env.example
+# direnv / local secrets
+.envrc
+!.envrc.example
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
