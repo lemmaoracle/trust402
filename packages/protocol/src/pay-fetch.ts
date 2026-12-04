@@ -1,0 +1,388 @@
+/**
+ * Guarded payment fetch — signs an EIP-3009 TransferWithAuthorization with an
+ * injected EIP-1193 provider (browser wallet or Node.js signer) ONLY after the
+ * x402 challenge passes the guardrails below:
+ *
+ *   - same origin as the configured apiBase (browser: same origin as location)
+ *   - path under the allowed prefix
+ *   - POST with a string body
+ *   - amount <= maxAmountMicroUsdc
+ *   - known network, canonical USDC asset, EIP-712 domain present
+ *   - payTo pinned to an expected seller (when configured)
+ *
+ * Ported from lemma/packages/trust402 (pay-fetch.ts) so Trust402's buyer
+ * pipeline enforces the payment gate below the proof gate, not only above it.
+ * Nothing is signed until every guard passes; anything else passes through
+ * untouched.
+ */
+import type {
+  ExactEvmAuthorization,
+  PaymentPayload,
+  PaymentRequirements,
+  X402Network,
+} from "./pay-types.js";
+
+/* ------------------------------------------------------------------ */
+/*  Constants                                                          */
+/* ------------------------------------------------------------------ */
+
+const USDC_ADDRESSES: Readonly<Record<X402Network, string>> = Object.freeze({
+  "base-sepolia": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+});
+
+const X402_CHAIN_IDS: Readonly<Record<X402Network, number>> = Object.freeze({
+  "base-sepolia": 84532,
+  base: 8453,
+});
+
+const DEFAULT_MAX_AMOUNT_MICRO_USDC = 5000;
+
+const CHAIN_METADATA: Readonly<
+  Record<X402Network, Readonly<Record<string, unknown>>>
+> = Object.freeze({
+  "base-sepolia": {
+    chainName: "Base Sepolia",
+    nativeCurrency: { name: "Sepolia Ether", symbol: "ETH", decimals: 18 },
+    rpcUrls: ["https://sepolia.base.org"],
+    blockExplorerUrls: ["https://sepolia.basescan.org"],
+  },
+  base: {
+    chainName: "Base",
+    nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+    rpcUrls: ["https://mainnet.base.org"],
+    blockExplorerUrls: ["https://basescan.org"],
+  },
+});
+
+/* ------------------------------------------------------------------ */
+/*  Types                                                              */
+/* ------------------------------------------------------------------ */
+
+export type Eip1193Provider = Readonly<{
+  request: (
+    args: Readonly<{ method: string; params?: readonly unknown[] }>,
+  ) => Promise<unknown>;
+}>;
+
+/**
+ * Signer — either a raw EIP-1193 provider (browser wallet) or a richer
+ * object with a native signTypedData function (viem WalletClient in Node.js).
+ *
+ * Browser path: provider.request({ method: "eth_signTypedData_v4" }).
+ * Node/viem path: signTypedData is called directly, avoiding the raw RPC
+ * method viem's WalletClient does not implement.
+ */
+export type Signer = Readonly<{
+  provider: Eip1193Provider;
+  address: string;
+  /** Optional native typed-data signer (viem). Falls back to eth_signTypedData_v4. */
+  signTypedData?: (
+    params: Readonly<{
+      domain: Readonly<Record<string, unknown>>;
+      types: Readonly<Record<string, ReadonlyArray<unknown>>>;
+      primaryType: string;
+      message: Readonly<Record<string, unknown>>;
+    }>,
+  ) => Promise<string>;
+}>;
+
+export type PayFetchOptions = Readonly<{
+  getSigner: () => Promise<Signer>;
+  /** Origin of the Trust402 proxy; payments to any other origin are refused. */
+  apiBase: string;
+  /** Paths eligible for payment. Default: "/v1/". */
+  allowedPathPrefix?: string;
+  /** Expected seller address(es). When set, payTo must match one of them. */
+  allowedPayTo?: ReadonlyArray<string> | string;
+  maxAmountMicroUsdc?: number;
+  onPayment?: (info: Readonly<{ amount: string; resource: string }>) => void;
+}>;
+
+export type FetchLike = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+
+const requestUrl = (input: RequestInfo | URL): URL | null => {
+  const raw =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+  const base = typeof location !== "undefined" ? location.href : undefined;
+  // URL.parse returns null (instead of throwing) on malformed input.
+  return URL.parse(raw, base);
+};
+
+const requestMethod = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): string => {
+  const method =
+    init?.method ??
+    (typeof Request !== "undefined" && input instanceof Request
+      ? input.method
+      : "GET");
+  return method.toUpperCase();
+};
+
+/** Requirements come from the X-PAYMENT-REQUIREMENTS header, falling back to the body's accepts. */
+const parseRequirements = (
+  res: Response,
+): Promise<PaymentRequirements | null> => {
+  const header = res.headers.get("X-PAYMENT-REQUIREMENTS");
+  const fromHeader: Promise<PaymentRequirements | null> =
+    header === null
+      ? Promise.resolve(null)
+      : Promise.resolve(header)
+          .then((h) => JSON.parse(h) as PaymentRequirements)
+          .catch((_err: unknown) => null);
+
+  return fromHeader.then((parsed) =>
+    parsed !== null
+      ? parsed
+      : res
+          .clone()
+          .json()
+          .then(
+            (body: unknown) => {
+              const accepts = (body as Readonly<{
+                accepts?: ReadonlyArray<PaymentRequirements>;
+              }>).accepts;
+              return accepts?.find((r) => r.scheme === "exact") ?? null;
+            },
+            (_err: unknown) => null,
+          ),
+  );
+};
+
+const isKnownNetwork = (network: string): network is X402Network =>
+  network in X402_CHAIN_IDS;
+
+/**
+ * Check whether a 402 response is payable. In the browser, the request URL
+ * must be same-origin (prevent exfiltrating payment to third parties). In
+ * Node.js (no `location`), the request URL must point at the configured
+ * apiBase — the Trust402 proxy origin — to serve the same guardrail.
+ */
+const isPayableOrigin = (url: URL, apiBase: string): boolean =>
+  typeof location !== "undefined"
+    ? url.origin === location.origin
+    : (() => {
+        // Node.js / server-side: allow only the configured apiBase.
+        // URL.parse returns null (instead of throwing) on a malformed base.
+        const parsedApiBase = URL.parse(apiBase);
+        return parsedApiBase === null
+          ? false
+          : url.origin === parsedApiBase.origin;
+      })();
+
+const normalizeAddress = (address: string): string =>
+  address.toLowerCase();
+
+const isAllowedPayTo = (
+  payTo: string,
+  allowedPayTo: ReadonlyArray<string> | string | undefined,
+): boolean => {
+  const allow: ReadonlyArray<string> =
+    allowedPayTo === undefined
+      ? []
+      : Array.isArray(allowedPayTo)
+        ? allowedPayTo
+        : [allowedPayTo];
+  return allowedPayTo === undefined
+    ? true
+    : allow.length > 0 &&
+        allow.some(
+          (a: string) => normalizeAddress(a) === normalizeAddress(payTo),
+        );
+};
+
+const isPayable = (
+  url: URL,
+  method: string,
+  body: BodyInit | null | undefined,
+  reqs: PaymentRequirements,
+  options: PayFetchOptions,
+): boolean =>
+  isPayableOrigin(url, options.apiBase) &&
+  url.pathname.startsWith(options.allowedPathPrefix ?? "/v1/") &&
+  method === "POST" &&
+  (body === undefined || typeof body === "string") &&
+  Number(reqs.maxAmountRequired) <=
+    (options.maxAmountMicroUsdc ?? DEFAULT_MAX_AMOUNT_MICRO_USDC) &&
+  isKnownNetwork(reqs.network) &&
+  reqs.asset === USDC_ADDRESSES[reqs.network] &&
+  isAllowedPayTo(reqs.payTo, options.allowedPayTo) &&
+  Boolean(reqs.extra?.name) &&
+  Boolean(reqs.extra?.version);
+
+// imperative: crypto.getRandomValues mutates a pre-allocated buffer — boundary
+const randomNonce = (_?: undefined): string => {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+};
+
+/**
+ * Ensure the signer's active chain matches the x402 network.
+ *
+ * Browser wallets (MetaMask) need wallet_switchEthereumChain. A viem
+ * WalletClient in Node.js already has its chain baked in at creation
+ * time and does not support wallet_switchEthereumChain — so we skip
+ * the RPC call and assume the caller created the client on the right
+ * chain.
+ */
+const ensureChain = async (
+  provider: Eip1193Provider,
+  network: X402Network,
+): Promise<void> =>
+  typeof location === "undefined"
+    ? undefined
+    : (async () => {
+        const chainId = `0x${X402_CHAIN_IDS[network].toString(16)}`;
+        const meta = CHAIN_METADATA[network];
+        const _switchResult = await provider
+          .request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId }],
+          })
+          .catch(async (e: unknown): Promise<void> => {
+            const code = (e as Readonly<{ code?: unknown }> | null)?.code;
+            return code === 4902 || code === -32603
+              ? provider
+                  .request({
+                    method: "wallet_addEthereumChain",
+                    params: [{ chainId, ...meta }],
+                  })
+                  .then((_: unknown) => undefined)
+              : Promise.reject(e instanceof Error ? e : new Error(String(e)));
+          });
+      })();
+
+const transferWithAuthorizationTypedData = (
+  reqs: PaymentRequirements,
+  network: X402Network,
+  authorization: ExactEvmAuthorization,
+): Readonly<Record<string, unknown>> => ({
+  types: {
+    EIP712Domain: [
+      { name: "name", type: "string" },
+      { name: "version", type: "string" },
+      { name: "chainId", type: "uint256" },
+      { name: "verifyingContract", type: "address" },
+    ],
+    TransferWithAuthorization: [
+      { name: "from", type: "address" },
+      { name: "to", type: "address" },
+      { name: "value", type: "uint256" },
+      { name: "validAfter", type: "uint256" },
+      { name: "validBefore", type: "uint256" },
+      { name: "nonce", type: "bytes32" },
+    ],
+  },
+  primaryType: "TransferWithAuthorization",
+  domain: {
+    name: reqs.extra?.name ?? "",
+    version: reqs.extra?.version ?? "",
+    chainId: X402_CHAIN_IDS[network],
+    verifyingContract: reqs.asset,
+  },
+  message: { ...authorization },
+});
+
+/* ------------------------------------------------------------------ */
+/*  payFetch                                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Wrap a fetch with x402 payment handling: on a 402 challenge that passes all
+ * guardrails, sign an EIP-3009 TransferWithAuthorization and retry exactly
+ * once with the X-PAYMENT header. Anything else passes through untouched.
+ *
+ * This entire function is an HTTP gateway boundary with sequential guard
+ * clauses and wallet RPC interactions — inherently imperative.
+ */
+export const payFetch = (
+  options: PayFetchOptions,
+  baseFetch: FetchLike = fetch,
+): FetchLike =>
+  async (input, init) => {
+    const res = await baseFetch(input, init);
+    const url = requestUrl(input);
+    return res.status !== 402 || url === null
+      ? res
+      : parseRequirements(res).then((reqs) =>
+          reqs === null
+            ? res
+            : !isPayable(url, requestMethod(input, init), init?.body, reqs, options)
+              ? res
+              : (async () => {
+                  const network = reqs.network;
+
+                  const _paymentNotified = options.onPayment?.({
+                    amount: reqs.maxAmountRequired,
+                    resource: reqs.resource,
+                  });
+
+                  const signer = await options.getSigner();
+                  const _chainResult: undefined = (await ensureChain(
+                    signer.provider,
+                    network,
+                  ), undefined);
+                  const freshSigner = await options.getSigner();
+                  const authorization: ExactEvmAuthorization = {
+                    from: freshSigner.address,
+                    to: reqs.payTo,
+                    value: reqs.maxAmountRequired,
+                    validAfter: "0",
+                    validBefore: String(
+                      Math.floor(Date.now() / 1000) + reqs.maxTimeoutSeconds,
+                    ),
+                    nonce: randomNonce(),
+                  };
+                  const typedData = transferWithAuthorizationTypedData(
+                    reqs,
+                    network,
+                    authorization,
+                  ) as Readonly<{
+                    types: Readonly<Record<string, ReadonlyArray<unknown>>>;
+                    primaryType: string;
+                    domain: Readonly<Record<string, unknown>>;
+                    message: Readonly<Record<string, unknown>>;
+                  }>;
+                  const signature =
+                    freshSigner.signTypedData !== undefined
+                      ? await freshSigner.signTypedData({
+                          domain: typedData.domain,
+                          types: typedData.types,
+                          primaryType: typedData.primaryType,
+                          message: typedData.message,
+                        })
+                      : String(
+                          await freshSigner.provider.request({
+                            method: "eth_signTypedData_v4",
+                            params: [
+                              freshSigner.address,
+                              JSON.stringify(typedData),
+                            ],
+                          }),
+                        );
+
+                  const payment: PaymentPayload = {
+                    x402Version: 1,
+                    scheme: "exact",
+                    network,
+                    payload: { signature, authorization },
+                  };
+                  const headers = new Headers(init?.headers);
+                  headers.set("X-PAYMENT", btoa(JSON.stringify(payment)));
+                  return baseFetch(input, { ...init, headers });
+                })(),
+        );
+  };

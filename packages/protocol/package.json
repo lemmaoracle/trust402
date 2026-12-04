@@ -27,7 +27,8 @@
     "@lemmaoracle/spec": "^0.0.22",
     "@trust402/identity": "workspace:*",
     "@trust402/roles": "workspace:*",
-    "ramda": "^0.30.0"
+    "ramda": "^0.30.0",
+    "viem": "^2.48.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
