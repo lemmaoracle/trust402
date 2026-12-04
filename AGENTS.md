@@ -18,3 +18,9 @@ pnpm workspace. TypeScript strict mode everywhere.
 ## SDK delegation
 
 All cryptographic operations delegate to `@lemmaoracle/sdk`. Circuit artifacts are stored on IPFS (Pinata); metadata via the Lemma oracle API.
+
+## Language
+
+The repo language may be Japanese in docs and conversation, but:
+
+- Commit messages and PR titles/bodies: always English, regardless of the user's language.
