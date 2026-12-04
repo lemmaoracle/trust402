@@ -169,14 +169,60 @@ explicitly out of scope. In short:
 - **The gate sits in front of the signer.** Enforcement strength depends on how
   far the signer is separated (TEE / remote signer / HSM is future work).
 - **Credential validity in the swap path** is carried by `agent-identity-v1`
-  separately; the demo's `verify` is expected to check it alongside the swap
-  proof.
+  separately; the demo's `verifySwapGate` checks the credential's expiry and
+  revocation alongside the swap proof's binding, but does **not** re-run
+  Groth16 locally (that is the verifier contract / `@lemmaoracle/verify`).
 - **The gate's USD ceiling is a public input.** The credential's own limit is
   private.
 - **Proofs for the same agent share one credential commitment**, so they are
   linkable from attestations.
 - **The `swap-intent-v1` trusted setup is a single-contributor demo setup**, not
   a production ceremony.
+
+### Demo: proof-gated swap (`packages/demo/agent/src/swap`)
+
+The demo agent drives the Uniswap Trading API and never signs on its own:
+
+| File | Role |
+|---|---|
+| `swap/trading-api.ts` | `/check_approval`, `/quote`, `/swap`, headers (`x-agent-info`, router 2.0) |
+| `swap/intent.ts` | quote → swap intent (USD from the quoted output, min out from slippage) |
+| `swap/verify.ts` | `proveSwap`, `verifySwapGate`, `confirmUsdFromQuote`, `fileLedger`, registry |
+| `swap/runner.ts` | end-to-end: quote → intent → prove → gate → sign → `/swap` → send |
+| `swap/dry-run.ts` | offline run of the gate pipeline (no network, no key) |
+| `scenario.ts` | scenario v2.1 copy: $8 detergent (signed) vs $62 multipack (refused) |
+
+The agent's signatures go through `wrapSignerWithProofWithLedger`, so a Permit2
+approval or the swap tx is refused before signing unless the proof is bound to
+this intent, the USD re-check matches the quote, the intent is unused, and the
+budget holds. The offline dry run exercises that whole path without a key:
+
+```bash
+cd packages/demo/agent
+npx tsx -e 'import("./src/swap/dry-run.js").then(m=>m.dryRunIntake({note:"detergent",quoteOutputUsdc:"8000000"}).then(r=>console.log(r.stage, r.reason??"", r.intent.usdAmount)))'
+```
+
+### Continuity
+
+This repository already contained the x402 trust layer (`@trust402/roles`,
+`@trust402/identity`, `@trust402/protocol`, `@trust402/demo`). The work done for
+ETHGlobal Agentic Markets — Continuity Track is the **Uniswap gate added on top**:
+the `swap-intent` code (`packages/protocol/src/swap-intent*.ts`,
+`wrap-signer-with-proof.ts`), the `swap-intent-v1` circuit
+(`packages/roles/circuits/src/swap-intent.circom`, `packages/roles/src/swap-intent.ts`),
+and the demo swap wiring (`packages/demo/agent/src/swap`, `scenario.ts`). These
+land in the commits from "add swap intent and proof-gated signer" onward; `git log`
+separates them from the pre-existing Trust402 body.
+
+### Why ZK here
+
+RBAC decides what is allowed; a harness decides what is attempted; a signature
+shows who acted. A ZK proof shows, to anyone, that the attempt stayed inside the
+delegated range — without revealing the credential's private limits — and leaves
+an on-chain attestation that the proof was checked before the transaction. In
+this project the proof is bound to the swap intent (chain, pair, upper-bound
+amount, min out, recipient, expiry, USD amount/limit), so one gate covers
+Permit2 approvals, the swap tx, and the follow-on x402 payment.
 
 See `FEEDBACK.md` for Uniswap Trading API feedback collected during the build.
 
