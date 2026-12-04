@@ -230,24 +230,19 @@ const signPermit = async (
   signer: PermitSigner,
   q: ClassicQuote,
 ): Promise<Readonly<{ signature: string; permitData: Record<string, unknown> }> | undefined> => {
-  const p = q.permitData as
-    | Readonly<{
-        domain: never;
-        types: never;
-        primaryType: string;
-        message: never;
-      }>
-    | undefined;
+  const p = q.permitData;
   if (p === undefined) return undefined;
+  // The Permit2 payload has no primaryType; the typed data has a single type.
+  const primaryType = Object.keys(p.types)[0];
   const signature = await signer.signTypedData?.({
     domain: p.domain,
     types: p.types,
-    primaryType: p.primaryType,
-    message: p.message,
+    primaryType,
+    message: p.values,
   } as never);
   return signature === undefined
     ? undefined
-    : { signature, permitData: q.permitData as Record<string, unknown> };
+    : { signature, permitData: p as unknown as Record<string, unknown> };
 };
 
 /** Largest the agent is willing to pay for a purchase, in USD cents. */

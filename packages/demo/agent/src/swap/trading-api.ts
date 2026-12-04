@@ -60,8 +60,16 @@ export type ClassicQuote = Readonly<{
   routing: "CLASSIC";
   requestId?: string;
   isTokenApprovalApplicable?: boolean;
-  /** Permit2 message to sign when the swap needs one. */
-  permitData?: Readonly<Record<string, unknown>>;
+  /**
+   * Permit2 message to sign when the swap needs one:
+   * `{domain, types, values}`. `values` is the EIP-712 message; there is no
+   * `primaryType`, so the caller uses the single key of `types`.
+   */
+  permitData?: Readonly<{
+    domain: Readonly<Record<string, unknown>>;
+    types: Readonly<Record<string, ReadonlyArray<Readonly<{ name: string; type: string }>>>>;
+    values: Readonly<Record<string, unknown>>;
+  }>;
   permitTransaction?: Readonly<{ to: string; data: string; value?: string; chainId?: number }>;
   quote: Readonly<{
     chainId?: number;

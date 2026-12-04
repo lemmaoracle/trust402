@@ -202,6 +202,13 @@ cd packages/demo/agent
 npx tsx -e 'import("./src/swap/dry-run.js").then(m=>m.dryRunIntake({note:"detergent",quoteOutputUsdc:"8000000"}).then(r=>console.log(r.stage, r.reason??"", r.intent.usdAmount)))'
 ```
 
+### Lemma SDK
+
+The packages pin `@lemmaoracle/sdk@^0.1.3` (with `@lemmaoracle/spec@^0.1.0`).
+Earlier `0.0.23` only fetched circuit artifacts from `ipfs.io`, so a
+freshly-registered circuit could not prove until IPFS propagated. `0.1.3` reads
+them from Lemma's artifacts CDN first, which serves the same files.
+
 ### Configuration
 
 Secrets go in `.env` or `.envrc` (both git-ignored). `.envrc` may use direnv's
