@@ -152,6 +152,32 @@ reject a proof presented with a different intent hash than the one it proved —
 a proof for one trade cannot be reused for another. Build it with
 `pnpm --filter circuits build:swap-intent` after `pnpm --filter circuits build`.
 
+The gate also supports, when the caller supplies them: a quote-side USD
+re-check (`confirmUsd`), a one-time-use guard plus a cumulative ledger
+(`replayGuard`, `cumulativeGuard`, `createInMemoryLedger`), and a registered
+credential pin (`registeredCommitment`). The intent hash is salted so the
+low-entropy trade fields cannot be brute-forced.
+
+### What this proof layer does and does not claim
+
+`docs/weak-points.md` lists, code by code, what is wired today and what is
+explicitly out of scope. In short:
+
+- **Generation goes through the Lemma API.** Non-public witness inputs are sent
+  to the prover service; local proving is a future task. Verification-side
+  selective disclosure holds.
+- **The gate sits in front of the signer.** Enforcement strength depends on how
+  far the signer is separated (TEE / remote signer / HSM is future work).
+- **Credential validity in the swap path** is carried by `agent-identity-v1`
+  separately; the demo's `verify` is expected to check it alongside the swap
+  proof.
+- **The gate's USD ceiling is a public input.** The credential's own limit is
+  private.
+- **Proofs for the same agent share one credential commitment**, so they are
+  linkable from attestations.
+- **The `swap-intent-v1` trusted setup is a single-contributor demo setup**, not
+  a production ceremony.
+
 See `FEEDBACK.md` for Uniswap Trading API feedback collected during the build.
 
 ## License

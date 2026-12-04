@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   hashSwapIntent,
+  hashSwapIntentFields,
   normalizeSwapIntent,
   swapIntentHash,
 } from "./swap-intent.js";
@@ -55,21 +56,41 @@ describe("normalizeSwapIntent", () => {
 });
 
 describe("hashSwapIntent", () => {
-  it("is deterministic for the same intent", () => {
-    const a = normalizeSwapIntent(base);
-    const b = normalizeSwapIntent(base);
+  it("is deterministic for the same intent (same salt)", () => {
+    const a = normalizeSwapIntent({ ...base, salt: "42" });
+    const b = normalizeSwapIntent({ ...base, salt: "42" });
     expect(hashSwapIntent(a)).toBe(hashSwapIntent(b));
     expect(hashSwapIntent(a)).toMatch(/^0x[0-9a-f]{64}$/);
   });
 
+  it("changes with the salt, so low-entropy fields cannot be brute-forced", () => {
+    expect(hashSwapIntent(normalizeSwapIntent({ ...base, salt: "1" }))).not.toBe(
+      hashSwapIntent(normalizeSwapIntent({ ...base, salt: "2" })),
+    );
+  });
+
+  it("assigns a random salt when none is given", () => {
+    const a = normalizeSwapIntent(base);
+    const b = normalizeSwapIntent(base);
+    expect(a.salt).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(a.salt).not.toBe(b.salt);
+    expect(hashSwapIntent(a)).not.toBe(hashSwapIntent(b));
+  });
+
+  it("hashSwapIntentFields ignores the salt", () => {
+    expect(
+      hashSwapIntentFields({ ...base, salt: "1" }),
+    ).toBe(hashSwapIntentFields({ ...base, salt: "2" }));
+  });
+
   it("is case-insensitive in addresses via normalization", () => {
-    expect(swapIntentHash({ ...base, sellToken: WETH })).toBe(
-      swapIntentHash({ ...base, sellToken: WETH.toLowerCase() }),
+    expect(swapIntentHash({ ...base, sellToken: WETH, salt: "7" })).toBe(
+      swapIntentHash({ ...base, sellToken: WETH.toLowerCase(), salt: "7" }),
     );
   });
 
   it("changes when any bound field changes", () => {
-    const baseHash = swapIntentHash(base);
+    const baseHash = swapIntentHash({ ...base, salt: "1" });
     type Loose = Readonly<Record<string, string | number>>;
     const variants: ReadonlyArray<Loose> = [
       { chainId: 8453 },
@@ -82,7 +103,7 @@ describe("hashSwapIntent", () => {
       { usdAmount: "801" },
       { usdLimit: "5001" },
     ];
-    const hashes = variants.map((v) => swapIntentHash({ ...base, ...v }));
+    const hashes = variants.map((v) => swapIntentHash({ ...base, ...v, salt: "1" }));
     for (const h of hashes) expect(h).not.toBe(baseHash);
     expect(new Set([baseHash, ...hashes]).size).toBe(variants.length + 1);
   });
