@@ -70,10 +70,14 @@ const main = async (): Promise<void> => {
     console.log(chalk.dim("  (Remove --dry to film the real take.)\n"));
   }
 
+  // In a dry run with no key, show a well-known dummy address; nothing is sent.
+  const DRY_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+  // A dry run never signs, so use the dummy key regardless of what env holds
+  // (the real key may be a vault reference that is empty until injected).
+  const pk = (process.env.AGENT_PRIVATE_KEY ?? "").trim();
+  const rawKey = DRY ? DRY_KEY : pk;
   const account = privateKeyToAccount(
-    ((process.env.AGENT_PRIVATE_KEY ?? "").startsWith("0x")
-      ? process.env.AGENT_PRIVATE_KEY!
-      : "0x" + (process.env.AGENT_PRIVATE_KEY ?? "")) as `0x${string}`,
+    (rawKey.startsWith("0x") ? rawKey : "0x" + rawKey) as `0x${string}`,
   );
 
   const artifactPath = path.join(REPO, "artifact.json");
@@ -153,7 +157,7 @@ const main = async (): Promise<void> => {
 
   displayPhaseBanner("Phase 1: <AGENT> Loaded", "cyan");
   console.log(chalk.dim("  Skill: swap-integration · x402 payments · proof-gated signing"));
-  console.log(chalk.dim(`  Agent wallet ${shortAddr(account.address)}`));
+  console.log(chalk.dim(`  Agent wallet ${shortAddr(account.address)}${DRY ? " (dry)" : ""}`));
   await (DRY ? Promise.resolve() : waitForKeypress("Continue to the delegation"));
 
   const initial = DRY ? { weth: "0.0050", usd: usd(15000), usdc: "20.00" } : await readBalances(account.address);
