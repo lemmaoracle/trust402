@@ -1,0 +1,10 @@
+# Rename to .envrc (it is git-ignored). Unlike .env, direnv users write
+# `export KEY=value`; the demo's loader strips `export`, so either form works.
+#
+# The demo looks for the Uniswap Trading API key here as UNISWAP_API_KEY.
+
+export UNISWAP_API_KEY="paste-your-key-here"
+
+# Optional: persist the swap ledger and commitment registry across runs.
+# export SWAP_LEDGER_PATH="./.swap/ledger.json"
+# export SWAP_REGISTRY_PATH="./.swap/registry.json"
