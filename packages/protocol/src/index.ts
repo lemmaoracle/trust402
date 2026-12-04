@@ -28,18 +28,32 @@ export {
   BASE_SEPOLIA_CHAIN_ID,
   encodeSwapIntent,
   hashSwapIntent,
+  hashSwapIntentFields,
   hashesEqual,
+  randomIntentSalt,
   normalizeSwapIntent,
   swapIntentHash,
 } from "./swap-intent.js";
 export type { SwapIntent, SwapIntentInput } from "./swap-intent.js";
-export { gateSwapIntent, wrapSignerWithProof } from "./wrap-signer-with-proof.js";
+export {
+  createInMemoryLedger,
+  cumulativeGuard,
+  gateSwapIntent,
+  swapIntentId,
+  unixSecondsNow,
+  wrapSignerWithProof,
+  wrapSignerWithProofWithLedger,
+} from "./wrap-signer-with-proof.js";
 export type { SwapGateError } from "./wrap-signer-with-proof.js";
 export type {
   GateableSigner,
   SwapGateErrorCode,
   SwapGateVerify,
   SwapGateVerifyResult,
+  LedgerStore,
+  SwapGateCommitment,
+  SwapGateReplayGuard,
+  SwapGateUSDConfirm,
   SwapIntentResolver,
   SwapIntentSignerBridge,
   WrapSignerWithProofOptions,

@@ -25,7 +25,7 @@ include "circomlib/circuits/comparators.circom";
  * Public inputs:
  *   requiredRoleHash      Hash of the role required by the gate
  *   maxSpend              Ceiling imposed by the gate (USD cents)
- *   nowSec                Current unix timestamp
+ *   nowSec                Current unix timestamp (freshness only)
  *   roleGateCommitment    Poseidon4(credentialCommitment, roleHash, spendLimit, salt)
  *   credentialCommitmentPublic Same as private credentialCommitment
  *   intentHash            keccak-derived swap intent hash (BN254-reduced)
@@ -40,6 +40,11 @@ include "circomlib/circuits/comparators.circom";
  *      (the prover commits to exactly this intentHash for exactly this attempt)
  *   6. attemptedSpend <= maxSpend
  *      (attemptedSpend is a private input; it is bound through 5)
+ *
+ * Note: credential validity (expiresAt / revoked) and the cumulative budget are
+ * NOT in this circuit. They are carried by agent-identity-v1 and by the gate's
+ * ledger respectively (see `verify` / `replayGuard` / cumulative ledger on the
+ * buyer side).
  */
 
 template SwapIntent() {

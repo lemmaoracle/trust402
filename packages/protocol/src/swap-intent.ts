@@ -40,6 +40,12 @@ export type SwapIntent = Readonly<{
   usdAmount: string;
   /** Per-trade USD ceiling from the mandate, in USD cents (decimal string). */
   usdLimit: string;
+  /**
+   * Salt mixed into the hash so the low-entropy fields (pair, amount,
+   * recipient) cannot be recovered by brute force from a published intent
+   * hash. Shared only between the prover and the gate.
+   */
+  salt: string;
 }>;
 
 export type SwapIntentInput = Readonly<{
@@ -53,9 +59,18 @@ export type SwapIntentInput = Readonly<{
   deadline: number;
   usdAmount: string | number | bigint;
   usdLimit: string | number | bigint;
+  /** Optional; defaults to a fresh random 32-byte value (see `randomIntentSalt`). */
+  salt?: string | bigint;
 }>;
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+
+/** A fresh 32-byte salt, kept in the intent (the gate needs it to re-hash). */
+/* eslint-disable-next-line functional/functional-parameters -- zero-arg generator */
+export const randomIntentSalt = (): string =>
+  `0x${Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("")}`;
 
 /*
  * Input validators are an imperative boundary (throw on bad input) so a
@@ -73,6 +88,14 @@ const assertUint = (name: string, value: string | number | bigint): string => {
   const parsed = BigInt(value);
   if (parsed < 0n) throw new Error(`${name} must not be negative`);
   return parsed.toString();
+};
+
+const assertSalt = (value: string | bigint): string => {
+  const raw = typeof value === "bigint" ? value.toString() : value;
+  if (!/^(0x[0-9a-fA-F]+|[0-9]+)$/.test(raw)) {
+    throw new Error(`Invalid intent salt: ${raw}`);
+  }
+  return raw;
 };
 
 const assertUnixSeconds = (name: string, value: number): number => {
@@ -95,6 +118,7 @@ export const normalizeSwapIntent = (input: SwapIntentInput): SwapIntent => ({
   deadline: assertUnixSeconds("deadline", input.deadline),
   usdAmount: assertUint("usdAmount", input.usdAmount),
   usdLimit: assertUint("usdLimit", input.usdLimit),
+  salt: assertSalt(input.salt === undefined ? randomIntentSalt() : input.salt),
 });
 
 /**
@@ -114,12 +138,25 @@ export const encodeSwapIntent = (intent: SwapIntent): `0x${string}` =>
       deadline: intent.deadline,
       usdAmount: intent.usdAmount,
       usdLimit: intent.usdLimit,
+      salt: intent.salt,
     }),
   );
 
 /** The hash that a proof is bound to and that is re-checked before signing. */
 export const hashSwapIntent = (intent: SwapIntent): `0x${string}` =>
   keccak256(encodeSwapIntent(intent));
+
+/**
+ * Unsalted hash over the same fields. Used only to derive the gate-side
+ * intent id (one-time-use key), which must be stable across re-quotes with a
+ * new salt. The input object ignores any `salt` it carries.
+ */
+export const hashSwapIntentFields = (
+  input: SwapIntentInput,
+): `0x${string}` =>
+  keccak256(
+    encodeSwapIntent({ ...normalizeSwapIntent(input), salt: "0" }),
+  );
 
 /** Normalize, then hash, in one step (for callers holding loose input). */
 export const swapIntentHash = (input: SwapIntentInput): `0x${string}` =>
