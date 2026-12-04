@@ -27,7 +27,7 @@ monthly ceiling — even after the user says "yes".
 - Circom 2.1 + Groth16 / BN254 (Lemma SDK for proving and on-chain attestation)
 - TypeScript monorepo (pnpm): `@trust402/roles`, `@trust402/identity`,
   `@trust402/protocol`, `@trust402/demo`
-- Uniswap Trading API (Base Sepolia, CLASSIC routes V2/V3/V4)
+- Uniswap Trading API (Unichain Sepolia, CLASSIC routes V2/V3/V4)
 - x402 (EIP-3009 USDC) for the store payment, with a guarded pay-fetch
 - viem for signing and RPC
 

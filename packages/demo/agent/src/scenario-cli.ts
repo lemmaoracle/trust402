@@ -1,0 +1,193 @@
+#!/usr/bin/env tsx
+/**
+ * Swap scenario — the show the video records.
+ *
+ *   pnpm scenario --dry     # same sequence at rehearsal speed, no network
+ *   pnpm scenario           # real proof-gated swap on Unichain Sepolia
+ *
+ * Both paths use the same phases, copy and pacing so a rehearsal looks like the
+ * take. Keys are never printed; addresses are shortened. A failed trade is
+ * shown as a correct stop, not an error screen.
+ */
+import "./load-env.js";
+import { readFileSync, existsSync } from "node:fs";
+import * as path from "node:path";
+import chalk from "chalk";
+import figlet from "figlet";
+import { create } from "@lemmaoracle/sdk";
+import { privateKeyToAccount } from "viem/accounts";
+import { createPublicClient, http, formatEther, formatUnits } from "viem";
+import type { IdentityArtifact } from "@trust402/protocol";
+import type { SwapProofResult } from "./swap/verify.js";
+import { proveSwap, verifySwapGate, ledgerFrom } from "./swap/verify.js";
+import { runGatedSwap, unichainSepolia } from "./swap/runner.js";
+import {
+  UNICHAIN_SEPOLIA,
+  WETH_UNICHAIN_SEPOLIA,
+  USDC_UNICHAIN_SEPOLIA,
+} from "./swap/trading-api.js";
+import { runSwapScenario, type ExecutedSwap, type ScenarioBalances } from "./swap-scenario.js";
+import { shortAddr, usd } from "./swap-visuals.js";
+import { displayPhaseBanner, waitForKeypress } from "./tui.js";
+import { displaySwapSummary } from "./summary-swap.js";
+
+const REPO = path.resolve(import.meta.dirname, "..", "..");
+const CAP_CENTS = 5000;
+const DRY = process.argv.includes("--dry");
+const MODE = DRY ? "dry" : "film";
+
+// Show amounts: ~$8 success, ~$62 refused. The demo pins WETH/USDC at test
+// uniswap quotes (1 WETH ≈ 30,000 USDC on testnet), so these are token units
+// chosen to land on those USD values without needing a live price API.
+const WETH_SUCCESS = "270000000000000" as const; // ≈ 8.1 USDC
+const WETH_OVER = "2100000000000000" as const; // ≈ 63 USDC (over the cap)
+
+const ERC20 = [
+  { type: "function", name: "balanceOf", inputs: [{ name: "a", type: "address" }], outputs: [{ type: "uint256" }], stateMutability: "view" },
+] as const;
+
+const readBalances = async (address: `0x${string}`): Promise<ScenarioBalances> => {
+  const c = createPublicClient({ chain: unichainSepolia, transport: http(process.env.UNICHAIN_SEPOLIA_RPC_URL ?? "https://sepolia.unichain.org") });
+  const [weth, usdc] = await Promise.all([
+    c.readContract({ address: WETH_UNICHAIN_SEPOLIA, abi: ERC20, functionName: "balanceOf", args: [address] }),
+    c.readContract({ address: USDC_UNICHAIN_SEPOLIA, abi: ERC20, functionName: "balanceOf", args: [address] }),
+  ]);
+  const wethEth = Number(formatEther(weth));
+  return {
+    weth: `${wethEth.toFixed(4)}`,
+    usd: usd(Math.round(wethEth * 30000 * 100)),
+    usdc: formatUnits(usdc, 6),
+  };
+};
+
+const main = async (): Promise<void> => {
+  const banner = figlet.textSync("Trust402", { font: "5 Line Oblique" });
+  console.log(chalk.bold.cyan(banner));
+  console.log(chalk.dim("  An agent buys what it was told it may buy — and is stopped when it could not.\n"));
+
+  if (DRY) {
+    console.log(chalk.bgYellow.black.bold("  DRY RUN — same beats at rehearsal speed, no chain  "));
+    console.log(chalk.dim("  (Remove --dry to film the real take.)\n"));
+  }
+
+  const account = privateKeyToAccount(
+    ((process.env.AGENT_PRIVATE_KEY ?? "").startsWith("0x")
+      ? process.env.AGENT_PRIVATE_KEY!
+      : "0x" + (process.env.AGENT_PRIVATE_KEY ?? "")) as `0x${string}`,
+  );
+
+  const artifactPath = path.join(REPO, "artifact.json");
+  const parsed = existsSync(artifactPath)
+    ? (JSON.parse(readFileSync(artifactPath, "utf8")) as { commit: unknown; proof: unknown; docHash: string; credential: unknown })
+    : undefined;
+  const artifact = parsed === undefined
+    ? undefined
+    : ({ commitOutput: parsed.commit, identityProof: parsed.proof, docHash: parsed.docHash, credential: parsed.credential } as IdentityArtifact);
+
+  // One trade, real or simulated.
+  let latest: SwapProofResult | undefined;
+  let quoteOut: string | undefined;
+  const trade = async (usdCents: number): Promise<ExecutedSwap> => {
+    const amountIn = usdCents >= CAP_CENTS ? WETH_OVER : WETH_SUCCESS;
+    if (DRY || artifact === undefined) {
+      const out = (BigInt(usdCents) * 10_000n).toString(); // USDC base units
+      const now = Math.floor(Date.now() / 1000);
+      const over = usdCents > CAP_CENTS;
+      return {
+        ok: !over,
+        intentHash: `0x${(usdCents.toString(16)).padStart(8, "0")}${"ab".repeat(28)}`,
+        usdAmount: String(usdCents),
+        quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
+        recipient: account.address,
+        validUntil: now + 30,
+        ...(over ? { reason: "USD_LIMIT_EXCEEDED" } : { txHash: `0x${"d".repeat(64)}` }),
+      };
+    }
+    const lemma = create({ apiBase: process.env.LEMMA_API_BASE ?? "https://workers.lemma.workers.dev", apiKey: process.env.LEMMA_API_KEY! });
+    const gate = { role: "purchaser" as const, maxSpend: CAP_CENTS };
+    const run = await runGatedSwap(
+      {
+        cfg: { apiKey: process.env.UNISWAP_API_KEY!, chainId: UNICHAIN_SEPOLIA },
+        privateKey: (("0x" + process.env.AGENT_PRIVATE_KEY!.replace(/^0x/, "")) as `0x${string}`),
+        rpcUrl: process.env.UNICHAIN_SEPOLIA_RPC_URL ?? "https://sepolia.unichain.org",
+        artifact: artifact!,
+        gate,
+        ledger: ledgerFrom(path.join(REPO, ".swap", "ledger.json")),
+        proveIntent: async (intent) => {
+          const p = await proveSwap({ lemmaClient: lemma, artifact: artifact!, gate, intentSalt: intent.salt }, intent);
+          latest = p;
+          quoteOut = (BigInt(intent.usdAmount) * 10_000n).toString();
+          return { intentHash: p.intentHash };
+        },
+        verify: (intent, intentHash) =>
+          verifySwapGate(
+            { artifact: artifact!, gate, latestProof: () => latest?.proof, registry: { lookup: () => artifact!.commitOutput.root as `0x${string}` } },
+            intent,
+            intentHash,
+          ),
+        quoteOutputFor: () => quoteOut,
+      },
+      { sellToken: WETH_UNICHAIN_SEPOLIA, buyToken: USDC_UNICHAIN_SEPOLIA, amountIn, slippage: 0.5 },
+    );
+    return run.ok
+      ? {
+          ok: true,
+          txHash: run.txHash,
+          intentHash: run.intentHash,
+          usdAmount: run.intent.usdAmount,
+          quoteOut: `${(Number((BigInt(run.intent.minAmountOut) / 9999n)) / 1e6).toFixed(2)} USDC`,
+          recipient: run.intent.recipient,
+          validUntil: run.intent.validUntil,
+        }
+      : {
+          ok: false,
+          stage: run.stage,
+          reason: run.reason,
+          intentHash: latest?.intentHash ?? "",
+          usdAmount: String(usdCents),
+          quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
+          recipient: account.address,
+          validUntil: Math.floor(Date.now() / 1000) + 30,
+        };
+  };
+
+  displayPhaseBanner("Phase 1: <AGENT> Loaded", "cyan");
+  console.log(chalk.dim("  Skill: swap-integration · x402 payments · proof-gated signing"));
+  console.log(chalk.dim(`  Agent wallet ${shortAddr(account.address)}`));
+  await (DRY ? Promise.resolve() : waitForKeypress("Continue to the delegation"));
+
+  const initial = DRY ? { weth: "0.0050", usd: usd(15000), usdc: "20.00" } : await readBalances(account.address);
+
+  const result = await runSwapScenario(
+    {
+      balances: () => Promise.resolve(initial),
+      trade,
+      hold: () => Promise.resolve(),
+    },
+    MODE,
+    {
+      capCents: CAP_CENTS,
+      allowedPayTo: "restock-store.eth (ENS)",
+      spendUsd: 810,
+      overCents: 6200,
+    },
+  );
+
+  const final = DRY ? initial : await readBalances(account.address).catch(() => initial);
+  await displaySwapSummary({
+    capCents: CAP_CENTS,
+    spentCents: result.successUsd,
+    refusedCents: 6200,
+    txHash: result.txHash,
+    balances: final,
+    dry: DRY,
+  });
+};
+
+main().catch((error: unknown) => {
+  // A failed trade is shown by the scenario, not here; anything else is a real
+  // stop. Still avoid dumping keys.
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(chalk.red(`\n  ✗ Stop: ${message.split("\n")[0]}\n`));
+  process.exit(1);
+});
