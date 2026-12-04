@@ -31,6 +31,9 @@ const baseEnv: EnvConfig = {
   issuerEnsName: "issuer.trust402.eth",
   resolvedAgentAddress: undefined,
   resolvedIssuerAddress: undefined,
+  uniswapApiKey: undefined,
+  swapLedgerPath: undefined,
+  swapRegistryPath: undefined,
 };
 
 describe("resolveEnsName", () => {

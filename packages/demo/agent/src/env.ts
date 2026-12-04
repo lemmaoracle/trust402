@@ -19,6 +19,9 @@ export type EnvConfig = Readonly<{
   issuerId: string;
   holderPublicKey: string;
   baseSepoliaRpcUrl: string | undefined;
+  uniswapApiKey: string | undefined;
+  swapLedgerPath: string | undefined;
+  swapRegistryPath: string | undefined;
   ethereumRpcUrl: string | undefined;
   keeperhubWebhookUrl: string | undefined;
   keeperhubApiKey: string | undefined;
@@ -65,6 +68,9 @@ export const validateEnv = (): EnvConfig => {
     issuerId: process.env.ISSUER_ID ?? process.env.ISSUER_ENS_NAME ?? "issuer.trust402.eth",
     holderPublicKey: process.env.HOLDER_PUBLIC_KEY!,
     baseSepoliaRpcUrl: process.env.BASE_SEPOLIA_RPC_URL,
+    uniswapApiKey: process.env.UNISWAP_API_KEY,
+    swapLedgerPath: process.env.SWAP_LEDGER_PATH,
+    swapRegistryPath: process.env.SWAP_REGISTRY_PATH,
     ethereumRpcUrl: process.env.ETHEREUM_RPC_URL,
     keeperhubWebhookUrl: process.env.KEEPERHUB_WEBHOOK_URL,
     keeperhubApiKey: process.env.KEEPERHUB_API_KEY,

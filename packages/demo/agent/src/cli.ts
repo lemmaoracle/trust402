@@ -14,8 +14,7 @@
  *   8. Proof summary with blockchain events + keypress gate
  */
 
-import { config } from "dotenv";
-import * as path from "node:path";
+import "./load-env.js";
 import chalk from "chalk";
 import figlet from "figlet";
 import { validateEnv } from "./env.js";
@@ -30,8 +29,6 @@ import { waitForKeypress, asyncSpinner, displayPhaseBanner, printStateChange, se
 import { witness } from "@trust402/roles";
 import type { PaymentGate } from "@trust402/roles";
 import type { ProveRoleResult } from "@trust402/protocol";
-
-config({ path: path.resolve(import.meta.dirname, "..", "..", "..", "..", ".env") });
 
 const formatUsd = (cents: number): string =>
   `$${(cents / 100).toFixed(2)}`;
