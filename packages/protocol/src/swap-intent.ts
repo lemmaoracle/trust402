@@ -15,8 +15,9 @@
  */
 import { keccak256, toHex, type Address } from "viem";
 
-/** Base Sepolia for the demo; the gate is rail-agnostic. */
+/** Demo chains. The gate is rail-agnostic; the intent carries whichever chain. */
 export const BASE_SEPOLIA_CHAIN_ID = 84532;
+export const UNICHAIN_SEPOLIA_CHAIN_ID = 1301;
 
 /**
  * Normalized swap intent. Addresses are lowercased and integer amounts are

@@ -100,7 +100,9 @@ const composeFetchPipeline = (
     address: account.address,
     signTypedData: account.signTypedData.bind(account),
   };
-  client.register("eip155:84532", new ExactEvmScheme(signer));
+  // Demo network is Unichain Sepolia (1301) for the swap; the x402 resource
+  // server still settles on its own network, registered here.
+  client.register("eip155:1301", new ExactEvmScheme(signer));
 
   return wrapFetchWithPayment(proofFetch, client);
 };

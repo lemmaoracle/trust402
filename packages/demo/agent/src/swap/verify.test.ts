@@ -47,7 +47,7 @@ const registryOf = (root: string): CommitmentRegistry => ({
 const intentFor = (output: string) =>
   intentFromQuote(
     {
-      chainId: 84532,
+      chainId: 1301,
       sellToken: WETH,
       buyToken: USDC,
       recipient: AGENT,
@@ -59,7 +59,12 @@ const intentFor = (output: string) =>
       ttlSeconds: 30,
       salt: "9",
     },
-    { output },
+    {
+      routing: "CLASSIC",
+      quote: {
+        output: { amount: output, token: USDC, recipient: AGENT, minimumAmount: output },
+      },
+    },
   );
 
 const realIntentHash = (intent: ReturnType<typeof intentFor>): `0x${string}` =>
@@ -175,7 +180,7 @@ describe("confirmUsdFromQuote (B4)", () => {
   });
   it("fails when the quote is gone", async () => {
     const intent = normalizeSwapIntent({
-      chainId: 84532, sellToken: WETH, buyToken: USDC, amountInMax: "1",
+      chainId: 1301, sellToken: WETH, buyToken: USDC, amountInMax: "1",
       minAmountOut: "1", recipient: AGENT, validUntil: NOW, deadline: NOW,
       usdAmount: "800", usdLimit: "5000",
     });

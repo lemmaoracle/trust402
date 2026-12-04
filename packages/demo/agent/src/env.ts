@@ -19,6 +19,7 @@ export type EnvConfig = Readonly<{
   issuerId: string;
   holderPublicKey: string;
   baseSepoliaRpcUrl: string | undefined;
+  unichainSepoliaRpcUrl: string | undefined;
   uniswapApiKey: string | undefined;
   swapLedgerPath: string | undefined;
   swapRegistryPath: string | undefined;
@@ -68,6 +69,8 @@ export const validateEnv = (): EnvConfig => {
     issuerId: process.env.ISSUER_ID ?? process.env.ISSUER_ENS_NAME ?? "issuer.trust402.eth",
     holderPublicKey: process.env.HOLDER_PUBLIC_KEY!,
     baseSepoliaRpcUrl: process.env.BASE_SEPOLIA_RPC_URL,
+    unichainSepoliaRpcUrl:
+      process.env.UNICHAIN_SEPOLIA_RPC_URL ?? "https://sepolia.unichain.org",
     uniswapApiKey: process.env.UNISWAP_API_KEY,
     swapLedgerPath: process.env.SWAP_LEDGER_PATH,
     swapRegistryPath: process.env.SWAP_REGISTRY_PATH,
