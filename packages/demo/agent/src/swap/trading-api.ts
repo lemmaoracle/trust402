@@ -69,7 +69,7 @@ export type ClassicQuote = Readonly<{
     domain: Readonly<Record<string, unknown>>;
     types: Readonly<Record<string, ReadonlyArray<Readonly<{ name: string; type: string }>>>>;
     values: Readonly<Record<string, unknown>>;
-  }>;
+  }> | null;
   permitTransaction?: Readonly<{ to: string; data: string; value?: string; chainId?: number }>;
   quote: Readonly<{
     chainId?: number;
@@ -179,12 +179,14 @@ export const quote = (
 export const buildSwapBody = (
   q: ClassicQuote,
   permit?: Readonly<{ signature: string; permitData: Readonly<Record<string, unknown>> }>,
-): Readonly<Record<string, unknown>> => ({
-  ...q,
-  ...(permit === undefined
-    ? {}
-    : { signature: permit.signature, permitData: permit.permitData }),
-});
+): Readonly<Record<string, unknown>> => {
+  // Strip fields that are null on the quote: the API rejects `permitData: null`
+  // ("must be of type object"). Only send a permit when we signed one.
+  const { permitData: _pd, permitTransaction: _pt, ...rest } = q;
+  return permit === undefined
+    ? rest
+    : { ...rest, signature: permit.signature, permitData: permit.permitData };
+};
 
 export const swap = (
   cfg: TradingApiConfig,

@@ -229,8 +229,12 @@ Verify the quote before the demo:
 ```bash
 cd packages/demo/agent
 pnpm check-quote          # 0.0025 WETH -> USDC on Unichain Sepolia
-pnpm check-quote 0.01
+pnpm run-swap 0.00027     # real proof-gated swap (~$8 USDC)
 ```
+
+`run-swap` runs the whole path live: `/check_approval` → `/quote` → intent →
+`swap-intent-v1` proof (Lemma) → gate → sign → `/swap` → send. A trade over the
+mandate is refused with `USD_LIMIT_EXCEEDED` before any proof is generated.
 
 ### Continuity
 

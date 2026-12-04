@@ -6,7 +6,7 @@
  * every signature (Permit2 approval, swap tx) goes through the gate-wrapped
  * signer, which refuses anything that does not match the proven intent.
  */
-import { createWalletClient, http, type Hex } from "viem";
+import { createWalletClient, createPublicClient, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { defineChain } from "viem";
 import type { IdentityArtifact } from "@trust402/protocol";
@@ -106,6 +106,48 @@ export const runGatedSwap = async (
     transport: http(deps.rpcUrl),
   });
   const chainId = deps.cfg.chainId ?? 1301;
+  const publicClient = createPublicClient({
+    chain: unichainSepolia,
+    transport: http(deps.rpcUrl),
+  });
+  // viem cannot infer a tx type without fee fields; fill them from the node.
+  let nextNonce: number | undefined;
+  const prepared = (
+    tx: Readonly<{ to: string; data: string; value?: string; gas?: string }>,
+  ) =>
+    publicClient
+      .estimateFeesPerGas()
+      .then((fees) =>
+        publicClient
+          .getTransactionCount({ address: account.address, blockTag: "pending" })
+          .then((mined) => {
+            const nonce = nextNonce ?? mined;
+            nextNonce = nonce + 1;
+            return nonce;
+          })
+          .then((nonce) =>
+        publicClient
+          .estimateGas({
+            account,
+            to: tx.to as Hex,
+            data: tx.data as Hex,
+            value: BigInt(tx.value ?? "0"),
+          })
+          .then((gas) => ({
+            account,
+            chain: unichainSepolia,
+            to: tx.to as Hex,
+            data: tx.data as Hex,
+            value: BigInt(tx.value ?? "0"),
+            // 20% headroom over the estimate (approvals are cheap but tight).
+            gas: (gas * 12n) / 10n,
+            nonce,
+            ...(fees.maxFeePerGas !== undefined
+              ? { maxFeePerGas: fees.maxFeePerGas, maxPriorityFeePerGas: fees.maxPriorityFeePerGas ?? 0n }
+              : { gasPrice: fees.gasPrice ?? 0n }),
+          })),
+          ),
+      );
 
   const approval = await checkApproval(deps.cfg, {
     walletAddress: account.address,
@@ -118,12 +160,15 @@ export const runGatedSwap = async (
     pendingApproval == null
       ? undefined
       : await (async () => {
-          const signedApproval = await wallet.signTransaction({
-            to: pendingApproval.to as Hex,
-            data: pendingApproval.data as Hex,
-            value: BigInt(pendingApproval.value ?? "0"),
-          });
-          return wallet.sendRawTransaction({ serializedTransaction: signedApproval });
+          const signedApproval = await wallet.signTransaction(
+            await prepared(pendingApproval),
+          );
+          return wallet
+            .sendRawTransaction({ serializedTransaction: signedApproval })
+            .then((hash) => {
+              nextNonce = undefined; // let the node report the pending nonce
+              return hash;
+            });
         })();
 
   const q = await quote(deps.cfg, {
@@ -154,6 +199,12 @@ export const runGatedSwap = async (
     },
     q,
   );
+
+  // Refuse before proving when the quote already exceeds the mandate: a clean
+  // USD_LIMIT_EXCEEDED (Phase 7) rather than a circuit assertion failure.
+  if (BigInt(intent.usdAmount) > BigInt(intent.usdLimit)) {
+    return { ok: false, stage: "gate", reason: "USD_LIMIT_EXCEEDED" };
+  }
 
   const proven = await deps.proveIntent(intent).catch((e: unknown) => e as Error);
   if (proven instanceof Error) {
@@ -193,12 +244,13 @@ export const runGatedSwap = async (
     const permit = await signPermit(gated, q);
 
     const swapRes = await swap(deps.cfg, q, permit);
+    // Fill fees, then sign through the gate. The gate resolves the intent for
+    // every signature, so the swap tx is gated the same as the permit.
+    const ready = await prepared(swapRes.swap);
     const signed = await gated.signTransaction?.({
-      to: swapRes.swap.to,
-      data: swapRes.swap.data,
-      value: BigInt(swapRes.swap.value ?? "0"),
+      ...ready,
       chainId,
-    });
+    } as unknown as Readonly<Record<string, unknown>>);
     if (signed === undefined) {
       return { ok: false, stage: "send", reason: "no signed transaction" };
     }
@@ -230,7 +282,8 @@ const signPermit = async (
   signer: PermitSigner,
   q: ClassicQuote,
 ): Promise<Readonly<{ signature: string; permitData: Record<string, unknown> }> | undefined> => {
-  const p = q.permitData;
+  // permitData is null when the approval already covers the swap.
+  const p = q.permitData ?? undefined;
   if (p === undefined) return undefined;
   // The Permit2 payload has no primaryType; the typed data has a single type.
   const primaryType = Object.keys(p.types)[0];
