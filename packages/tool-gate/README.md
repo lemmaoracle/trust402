@@ -2,16 +2,17 @@
 
 Pre-tool hooks for swap tool calls, backed by Trust402's proof-before-swap gate.
 
-**The hook is the meaning-layer checkpoint; the signature gate is the foundation.**
-A hook decides whether a tool call describes an allowed trade *before* the
-harness runs it. The wallet key never lives in the hook: it stays inside the
-gated tool, whose signer still re-checks the proof and the quote-time USD right
-before signing.
+**The hook is the proof checkpoint; the signature gate is the foundation.**
+A hook decides whether a tool call can produce a valid proof *before* the
+harness runs it. It makes no separate USD, expiry, recipient, or budget decision.
+The wallet key never lives in the hook: it stays inside the gated tool, whose
+signer re-verifies the stored proof and enforces the stateful checks before
+signing.
 
 ```
 tool args → stated trade → quote (USD fixed here) → swap intent
-  → proof → verification → approval ledger (intent hash + nonce)
-  → harness runs the tool → signer gate re-checks and signs
+  → proof → verification → approval ledger (intent + proof + nonce)
+  → harness runs the tool → signer gate re-verifies and signs
 ```
 
 The shared core lives in `@trust402/protocol`
@@ -59,9 +60,9 @@ export default createSwapToolGate({
   },
 
   // 2) Prove and verify with the existing swap-intent-v1 wiring.
-  //    The core passes the exact intent and its salted hash.
+  //    The returned proof is stored in the approval for the signer to verify.
   prove: (intent, intentHash) => myProveSwap(intent, intentHash),
-  verify: (intent, intentHash) => myVerifySwap(intent, intentHash),
+  verify: (intent, intentHash, proof) => myVerifySwap(intent, intentHash, proof),
 
   // 3) Record the approved intent so the signer gate can find it.
   approvals: fileApprovalLedger(
@@ -76,17 +77,15 @@ project's existing pieces. In this repo the quote helpers are in
 `packages/demo/agent/src/swap`, and `proveSwap` / `verifySwapGate` are in
 `packages/demo/agent/src/swap/verify.ts`.
 
-The core calls `prove` then `verify` with the same intent and hash. If your
-verifier reads the most recently generated proof (as the demo's
-`verifySwapGate` does), keep that proof in the config closure for the duration
-of the call.
+The core calls `prove`, then passes the generated proof to `verify`, and stores
+both the exact intent and proof in the approval ledger. The hook makes no USD,
+expiry, recipient, or cumulative-budget decision. Those are enforced by the
+signer gate; the hook's allow/deny comes from proof generation and verification.
 
 The gate refuses (never silently passes) when:
 
 - the tool args do not describe a swap;
-- the recipient is not the agent's own wallet;
-- the quote fails or the quote-time USD exceeds the per-trade ceiling;
-- the optional read-only daily budget check would be exceeded;
+- the quote cannot be obtained;
 - the prover or verifier fails, or the proof is bound to another intent;
 - the same exact intent hash is already in the approval ledger.
 
@@ -99,9 +98,8 @@ different.
 The per-trade ceiling, TTL, slippage, and chain come from `defaults`; the
 default arg parser ignores attempts to set them in the tool args. The default
 TTL is 120 seconds to cover the hook proof and the tool's pre-signature check.
-Return the quote's own `validUntil` and `deadline` when available: the core uses
-those instead of the TTL. Use a custom `parseToolCall` only when a different
-policy is intentional.
+Return the quote's own `validUntil` and `deadline` when available. Use a custom
+`parseToolCall` only when a different policy is intentional.
 
 ## 2. Claude Code
 
@@ -209,7 +207,12 @@ const signer = wrapSignerWithProof(innerSigner, {
       ? undefined // fail closed: no approval, no signature
       : { intent: approved.intent, provenIntentHash: approved.intentHash };
   },
-  verify: (intent, intentHash) => verifySwap(intent, intentHash),
+  verify: async (intent, intentHash) => {
+    const approval = await approvals.lookup(intentHash);
+    return approval === undefined
+      ? { ok: false, reason: "pre-tool approval is missing" }
+      : verifySwap(intent, intentHash, approval.proof);
+  },
   // Required: re-quote and confirm the signed trade's USD value.
   confirmUsd: (input) => confirmQuote(input),
   replayGuard: composeReplayGuards([
@@ -238,8 +241,8 @@ Two practical notes:
 2. **Signatures per approval.** `maxSignatures: 2` allows the Permit2 approval
    and swap transaction, then refuses a third signature. Use `consume: true`
    for a single-signature tool. A new tool call creates a new approval and is
-   still subject to the hook checks and daily budget; `cumulativeGuard` does
-   not deduplicate trades by `intentId`.
+   still subject to proof generation and the signer's daily budget;
+   `cumulativeGuard` does not deduplicate trades by `intentId`.
 
 `wrapSignerWithProofWithLedger` installs its own cumulative guard, so a tool
 that currently uses it should switch to `wrapSignerWithProof` and compose
@@ -258,6 +261,7 @@ does not change.
       "intentId": "0x...",
       "tradeId": "0x...",
       "intent": { "...": "the exact intent, including salt" },
+      "proof": { "proof": "0x...", "inputs": ["..."] },
       "nonce": "0x...",
       "usdAmount": "800",
       "tool": "mcp__uniswap__swap",

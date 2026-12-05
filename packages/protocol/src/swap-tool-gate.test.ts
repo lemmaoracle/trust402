@@ -1,18 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  createInMemoryLedger,
   createSwapToolGate,
-  utcDayWindow,
   type SwapToolGateOptions,
 } from "./index.js";
 import { swapTradeId, type SwapIntent } from "./swap-intent.js";
 import { swapIntentId } from "./wrap-signer-with-proof.js";
 import { createInMemoryApprovalLedger } from "./tool-approval.js";
+import type { ProveOutput } from "@lemmaoracle/sdk";
 
 const WETH = "0x4200000000000000000000000000000000000006";
 const USDC = "0x31d0220469e10c4E71834a79b1f276d740d3768F";
 const AGENT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
-const OTHER = "0x0000000000000000000000000000000000000001";
 const NOW_SEC = 1_700_000_000;
 const NOW_MS = NOW_SEC * 1000;
 
@@ -31,6 +29,11 @@ const swapArgs = {
   amount: "1000",
 };
 
+const MOCK_PROOF: ProveOutput = {
+  proof: "mock-proof",
+  inputs: ["1", "2", "3"],
+};
+
 const createGate = (overrides: Partial<SwapToolGateOptions> = {}) => {
   const approvals = overrides.approvals ?? createInMemoryApprovalLedger();
   const quote = vi.fn(() =>
@@ -38,7 +41,7 @@ const createGate = (overrides: Partial<SwapToolGateOptions> = {}) => {
   );
   const prove = vi.fn(
     (_intent: SwapIntent, intentHash: `0x${string}`) =>
-      Promise.resolve({ intentHash }),
+      Promise.resolve({ intentHash, proof: MOCK_PROOF }),
   );
   const verify = vi.fn(() => Promise.resolve({ ok: true }));
   const options: SwapToolGateOptions = {
@@ -85,7 +88,7 @@ describe("createSwapToolGate", () => {
   });
 
   it("allows an in-limit swap, records the intent hash and nonce, and returns the hash", async () => {
-    const { gate, approvals, prove } = createGate();
+    const { gate, approvals, prove, verify } = createGate();
     const decision = await gate.evaluateSwapToolCall({
       tool: "mcp__uniswap__swap",
       args: swapArgs,
@@ -101,10 +104,16 @@ describe("createSwapToolGate", () => {
       expect.objectContaining({ usdAmount: "800" }),
       decision.intentHash,
     );
+    expect(verify).toHaveBeenCalledWith(
+      expect.objectContaining({ usdAmount: "800" }),
+      decision.intentHash,
+      MOCK_PROOF,
+    );
 
     const stored = await approvals.lookup(decision.intentHash);
     expect(stored).toBeDefined();
     expect(stored?.nonce).toBe("0xnonce");
+    expect(stored?.proof).toEqual(MOCK_PROOF);
     expect(stored?.usdAmount).toBe("800");
     expect(stored?.tool).toBe("mcp__uniswap__swap");
     expect(stored?.intentId).toBe(swapIntentId(decision.intent));
@@ -114,10 +123,14 @@ describe("createSwapToolGate", () => {
     expect(await approvals.lookupByTradeId(stored!.tradeId)).toEqual(stored);
   });
 
-  it("refuses a trade over the per-trade USD ceiling before proving", async () => {
-    const { gate, prove, verify } = createGate({
+  it("lets the prover decide an over-limit trade instead of pre-denying it", async () => {
+    const prove = vi.fn(() =>
+      Promise.reject(new Error("Assert Failed: attemptedSpend <= maxSpend")),
+    );
+    const { gate, verify } = createGate({
       quote: () =>
         Promise.resolve({ usdAmount: "6200", minAmountOut: "7900000" }),
+      prove,
     });
     const decision = await gate.evaluateSwapToolCall({
       tool: "uniswap.swap",
@@ -126,24 +139,26 @@ describe("createSwapToolGate", () => {
 
     expect(decision).toMatchObject({
       allow: false,
-      code: "USD_LIMIT_EXCEEDED",
+      code: "PROOF_FAILED",
     });
-    expect(prove).not.toHaveBeenCalled();
+    expect(prove).toHaveBeenCalledOnce();
     expect(verify).not.toHaveBeenCalled();
   });
 
-  it("refuses a recipient other than the agent's wallet before quoting", async () => {
+  it("leaves recipient policy to the signer gate", async () => {
     const { gate, quote } = createGate();
     const decision = await gate.evaluateSwapToolCall({
       tool: "uniswap_swap",
-      args: { ...swapArgs, recipient: OTHER },
+      args: { ...swapArgs, recipient: "0x0000000000000000000000000000000000000001" },
     });
 
-    expect(decision).toMatchObject({
-      allow: false,
-      code: "RECIPIENT_NOT_AGENT",
-    });
-    expect(quote).not.toHaveBeenCalled();
+    expect(decision.allow).toBe(true);
+    expect(quote).toHaveBeenCalledOnce();
+    if (decision.allow && !decision.skipped) {
+      expect(decision.intent.recipient).toBe(
+        "0x0000000000000000000000000000000000000001",
+      );
+    }
   });
 
   it("turns malformed tool args into a refusal", async () => {
@@ -188,7 +203,11 @@ describe("createSwapToolGate", () => {
 
   it("refuses when the prover binds a different intent hash", async () => {
     const { gate } = createGate({
-      prove: () => Promise.resolve({ intentHash: `0x${"0".repeat(64)}` }),
+      prove: () =>
+        Promise.resolve({
+          intentHash: `0x${"0".repeat(64)}`,
+          proof: MOCK_PROOF,
+        }),
     });
     const decision = await gate.evaluateSwapToolCall({
       tool: "uniswap.swap",
@@ -240,57 +259,19 @@ describe("createSwapToolGate", () => {
     });
   });
 
-  it("refuses when the read-only cumulative budget would be exceeded", async () => {
-    const ledger = createInMemoryLedger();
-    await ledger.record(
-      { agent: AGENT, window: utcDayWindow(NOW_SEC) },
-      4600,
-    );
-    const { gate, prove } = createGate({
-      budget: { ledger, agent: AGENT, dailyLimitCents: 5000 },
-    });
-    const decision = await gate.evaluateSwapToolCall({
-      tool: "uniswap.swap",
-      args: swapArgs,
-    });
-
-    expect(decision).toMatchObject({
-      allow: false,
-      code: "CUMULATIVE_LIMIT_EXCEEDED",
-    });
-    expect(prove).not.toHaveBeenCalled();
-  });
-
-  it("allows when the cumulative budget still fits", async () => {
-    const ledger = createInMemoryLedger();
-    await ledger.record(
-      { agent: AGENT, window: utcDayWindow(NOW_SEC) },
-      4000,
-    );
-    const { gate } = createGate({
-      budget: { ledger, agent: AGENT, dailyLimitCents: 5000 },
-    });
-    const decision = await gate.evaluateSwapToolCall({
-      tool: "uniswap.swap",
-      args: swapArgs,
-    });
-
-    expect(decision.allow).toBe(true);
-  });
-
   it("does not let tool args raise the USD ceiling or extend the TTL", async () => {
-    const { gate } = createGate({
+    const { gate: overLimitGate } = createGate({
       quote: () =>
         Promise.resolve({ usdAmount: "6200", minAmountOut: "7900000" }),
     });
-    const overLimit = await gate.evaluateSwapToolCall({
+    const overLimit = await overLimitGate.evaluateSwapToolCall({
       tool: "uniswap.swap",
       args: { ...swapArgs, usdLimit: "999999", ttlSeconds: 99999 },
     });
-    expect(overLimit).toMatchObject({
-      allow: false,
-      code: "USD_LIMIT_EXCEEDED",
-    });
+    expect(overLimit.allow).toBe(true);
+    if (overLimit.allow && !overLimit.skipped) {
+      expect(overLimit.intent.usdLimit).toBe("5000");
+    }
 
     const { gate: inLimitGate } = createGate();
     const allowed = await inLimitGate.evaluateSwapToolCall({
@@ -305,7 +286,7 @@ describe("createSwapToolGate", () => {
     expect(allowed.intent.chainId).toBe(1301);
   });
 
-  it("refuses a quote whose own validity has already expired", async () => {
+  it("leaves quote validity enforcement to the signer gate", async () => {
     const { gate, prove } = createGate({
       quote: () =>
         Promise.resolve({
@@ -319,8 +300,8 @@ describe("createSwapToolGate", () => {
       tool: "uniswap.swap",
       args: swapArgs,
     });
-    expect(decision).toMatchObject({ allow: false, code: "INTENT_EXPIRED" });
-    expect(prove).not.toHaveBeenCalled();
+    expect(decision.allow).toBe(true);
+    expect(prove).toHaveBeenCalledOnce();
   });
 
   it("uses the quote's validity when supplied and a proof-friendly default TTL otherwise", async () => {

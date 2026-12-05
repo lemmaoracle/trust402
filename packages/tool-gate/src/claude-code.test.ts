@@ -7,8 +7,8 @@ import {
 
 const deny: SwapToolGateDecision = {
   allow: false,
-  code: "USD_LIMIT_EXCEEDED",
-  reason: "Trade USD 6200 exceeds limit 5000",
+  code: "PROOF_FAILED",
+  reason: "Assert Failed: attemptedSpend <= maxSpend",
 };
 
 const allow: SwapToolGateDecision = {
@@ -41,7 +41,7 @@ describe("handlePreToolUse", () => {
         hookEventName: "PreToolUse",
         permissionDecision: "deny",
         permissionDecisionReason:
-          "trust402 USD_LIMIT_EXCEEDED: Trade USD 6200 exceeds limit 5000",
+          "trust402 PROOF_FAILED: Assert Failed: attemptedSpend <= maxSpend",
       },
     });
   });

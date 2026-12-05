@@ -6,8 +6,8 @@
  *   pnpm run-swap 0.004      # sells 0.004 WETH
  *
  * Keys come from .env / .envrc (or dcli-injected env). The agent never signs
- * directly: every signature goes through wrapSignerWithProofWithLedger, and the
- * swap-intent-v1 proof is produced via Lemma and checked before signing.
+ * directly: the pre-tool gate records the intent + proof, every signature goes
+ * through wrapSignerWithProof, and approvedIntentGuard consumes that approval.
  */
 import "../src/load-env.js";
 import { readFileSync, existsSync } from "node:fs";
@@ -15,7 +15,9 @@ import * as path from "node:path";
 import { create } from "@lemmaoracle/sdk";
 import { privateKeyToAccount } from "viem/accounts";
 import type { IdentityArtifact } from "@trust402/protocol";
-import { proveSwap, verifySwapGate } from "../src/swap/verify.js";
+import { fileApprovalLedger } from "@trust402/tool-gate";
+import { verifySwapGate } from "../src/swap/verify.js";
+import { createDemoPreToolGate } from "../src/swap/pre-tool.js";
 import { runGatedSwap } from "../src/swap/runner.js";
 import {
   UNICHAIN_SEPOLIA,
@@ -52,42 +54,52 @@ const main = async (): Promise<void> => {
   const amountIn = (BigInt(whole) * 10n ** 18n + BigInt((frac + "0".repeat(18)).slice(0, 18))).toString();
 
   const gate = { role: "purchaser" as const, maxSpend: 5000 };
+  const cfg = { apiKey, chainId: UNICHAIN_SEPOLIA };
   const lemma = create({ apiBase: process.env.LEMMA_API_BASE ?? "https://workers.lemma.workers.dev", apiKey: lemmaKey });
-
-  let latestProof: Awaited<ReturnType<typeof proveSwap>>["proof"] | undefined;
-  // The quote output (USDC base units) the intent was built from, so confirmUsd
-  // can re-check it in the same unit the gate uses.
-  let latestQuoteOutput: string | undefined;
+  const approvals = fileApprovalLedger(
+    path.join(repo, ".swap", "approvals.json"),
+  );
+  const preTool = createDemoPreToolGate({
+    cfg,
+    account: account.address,
+    artifact,
+    gate,
+    lemmaClient: lemma,
+    approvals,
+  });
+  const decision = await preTool.evaluateSwapToolCall({
+    tool: "mcp__uniswap__swap",
+    args: {
+      tokenIn: WETH_UNICHAIN_SEPOLIA,
+      tokenOut: USDC_UNICHAIN_SEPOLIA,
+      amount: amountIn,
+    },
+  });
+  if (!decision.allow || decision.skipped) {
+    console.error(JSON.stringify(decision, null, 2));
+    process.exit(1);
+  }
 
   const run = await runGatedSwap(
     {
-      cfg: { apiKey, chainId: UNICHAIN_SEPOLIA },
+      cfg,
       privateKey: (pk.startsWith("0x") ? pk : "0x" + pk) as `0x${string}`,
       rpcUrl: process.env.UNICHAIN_SEPOLIA_RPC_URL ?? "https://sepolia.unichain.org",
       artifact,
       gate,
       ledger: (await import("../src/swap/verify.js")).ledgerFrom(path.join(repo, ".swap", "ledger.json")),
-      proveIntent: async (intent) => {
-        const proven = await proveSwap(
-          { lemmaClient: lemma, artifact, gate, intentSalt: intent.salt },
-          intent,
-        );
-        latestProof = proven.proof;
-        latestQuoteOutput = (BigInt(intent.usdAmount) * 10_000n).toString();
-        return { intentHash: proven.intentHash };
-      },
-      verify: (intent, intentHash) =>
+      approvals,
+      verify: (intent, intentHash, proof) =>
         verifySwapGate(
           {
             artifact,
             gate,
-            latestProof: () => latestProof,
             registry: { lookup: () => artifact.commitOutput.root },
           },
           intent,
           intentHash,
+          proof,
         ),
-      quoteOutputFor: () => latestQuoteOutput,
     },
     {
       sellToken: WETH_UNICHAIN_SEPOLIA,

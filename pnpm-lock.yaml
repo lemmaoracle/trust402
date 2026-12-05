@@ -127,6 +127,9 @@ importers:
       '@trust402/roles':
         specifier: workspace:*
         version: link:../../roles
+      '@trust402/tool-gate':
+        specifier: workspace:*
+        version: link:../../tool-gate
       '@x402/core':
         specifier: ^2.11.0
         version: 2.11.0

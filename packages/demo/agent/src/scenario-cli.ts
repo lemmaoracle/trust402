@@ -18,9 +18,10 @@ import { create } from "@lemmaoracle/sdk";
 import { privateKeyToAccount } from "viem/accounts";
 import { createPublicClient, http, formatEther, formatUnits } from "viem";
 import type { IdentityArtifact } from "@trust402/protocol";
-import type { SwapProofResult } from "./swap/verify.js";
-import { proveSwap, verifySwapGate, ledgerFrom } from "./swap/verify.js";
+import { fileApprovalLedger } from "@trust402/tool-gate";
+import { verifySwapGate, ledgerFrom } from "./swap/verify.js";
 import { runGatedSwap, unichainSepolia } from "./swap/runner.js";
+import { createDemoPreToolGate } from "./swap/pre-tool.js";
 import {
   UNICHAIN_SEPOLIA,
   WETH_UNICHAIN_SEPOLIA,
@@ -28,12 +29,7 @@ import {
 } from "./swap/trading-api.js";
 import { runSwapScenario, type ExecutedSwap, type ScenarioBalances } from "./swap-scenario.js";
 import { shortAddr, usd } from "./swap-visuals.js";
-import {
-  askYesNo,
-  asyncSpinner,
-  displayPhaseBanner,
-  waitForKeypress,
-} from "./tui.js";
+import { askYesNo, displayPhaseBanner, waitForKeypress } from "./tui.js";
 import { displaySwapSummary } from "./summary-swap.js";
 
 const fail = (message: string): never => {
@@ -109,9 +105,34 @@ const main = async (): Promise<void> => {
     a === undefined ? fail(`identity artifact not found at ${artifactPath}`) : a;
   const liveArtifact = DRY ? artifact : requireArtifact(artifact);
 
+  const gate = { role: "purchaser" as const, maxSpend: CAP_CENTS };
+  const cfg = {
+    apiKey: process.env.UNISWAP_API_KEY ?? "",
+    chainId: UNICHAIN_SEPOLIA,
+  };
+  const lemma = DRY
+    ? undefined
+    : create({
+        apiBase:
+          process.env.LEMMA_API_BASE ?? "https://workers.lemma.workers.dev",
+        apiKey: process.env.LEMMA_API_KEY ?? "",
+      });
+  const approvals = fileApprovalLedger(
+    path.join(REPO, ".swap", "approvals.json"),
+  );
+  const preTool =
+    DRY || liveArtifact === undefined
+      ? undefined
+      : createDemoPreToolGate({
+          cfg,
+          account: account.address,
+          artifact: liveArtifact,
+          gate,
+          lemmaClient: lemma!,
+          approvals,
+        });
+
   // One trade, real or simulated.
-  let latest: SwapProofResult | undefined;
-  let quoteOut: string | undefined;
   const trade = async (usdCents: number): Promise<ExecutedSwap> => {
     const amountIn = usdCents >= CAP_CENTS ? WETH_OVER : WETH_SUCCESS;
     if (DRY || liveArtifact === undefined) {
@@ -128,45 +149,77 @@ const main = async (): Promise<void> => {
         ...(over ? { reason: "UNSATISFIABLE_WITNESS" } : { txHash: `0x${"d".repeat(64)}` }),
       };
     }
-    const lemma = create({ apiBase: process.env.LEMMA_API_BASE ?? "https://workers.lemma.workers.dev", apiKey: process.env.LEMMA_API_KEY! });
-    const gate = { role: "purchaser" as const, maxSpend: CAP_CENTS };
+    const decision = await preTool!.evaluateSwapToolCall({
+      tool: "mcp__uniswap__swap",
+      args: {
+        tokenIn: WETH_UNICHAIN_SEPOLIA,
+        tokenOut: USDC_UNICHAIN_SEPOLIA,
+        amount: amountIn,
+      },
+    });
+    if (!decision.allow || decision.skipped) {
+      return {
+        ok: false,
+        stage: "gate",
+        reason:
+          usdCents > CAP_CENTS && decision.allow === false &&
+          decision.code === "PROOF_FAILED"
+            ? "UNSATISFIABLE_WITNESS"
+            : decision.allow
+              ? "PRE_TOOL_SKIPPED"
+              : `${decision.code}: ${decision.reason}`,
+        intentHash: "",
+        usdAmount: String(usdCents),
+        quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
+        recipient: account.address,
+        validUntil: Math.floor(Date.now() / 1000) + 30,
+      };
+    }
+
+    const approval = await approvals.lookup(decision.intentHash);
+    if (approval === undefined) {
+      return {
+        ok: false,
+        stage: "gate",
+        reason: "PRE_TOOL_APPROVAL_MISSING",
+        intentHash: decision.intentHash,
+        usdAmount: String(usdCents),
+        quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
+        recipient: account.address,
+        validUntil: Math.floor(Date.now() / 1000) + 30,
+      };
+    }
+
     const run = await runGatedSwap(
       {
-        cfg: { apiKey: process.env.UNISWAP_API_KEY!, chainId: UNICHAIN_SEPOLIA },
+        cfg,
         privateKey: (("0x" + process.env.AGENT_PRIVATE_KEY!.replace(/^0x/, "")) as `0x${string}`),
         rpcUrl: process.env.UNICHAIN_SEPOLIA_RPC_URL ?? "https://sepolia.unichain.org",
         artifact: liveArtifact!,
         gate,
         ledger: ledgerFrom(path.join(REPO, ".swap", "ledger.json")),
-        attemptOverLimitProof: usdCents > CAP_CENTS,
-        proveIntent: async (intent) => {
-          const prove = () =>
-            proveSwap(
-              {
-                lemmaClient: lemma,
-                artifact: liveArtifact!,
-                gate,
-                intentSalt: intent.salt,
-              },
-              intent,
-            );
-          const p =
-            usdCents > CAP_CENTS
-              ? await asyncSpinner("Attempting swap-intent proof locally", prove)
-              : await prove();
-          latest = p;
-          quoteOut = (BigInt(intent.usdAmount) * 10_000n).toString();
-          return { intentHash: p.intentHash };
-        },
-        verify: (intent, intentHash) =>
+        approvals,
+        verify: (intent, intentHash, proof) =>
           verifySwapGate(
-            { artifact: liveArtifact!, gate, latestProof: () => latest?.proof, registry: { lookup: () => liveArtifact!.commitOutput.root as `0x${string}` } },
+            {
+              artifact: liveArtifact!,
+              gate,
+              registry: {
+                lookup: () =>
+                  liveArtifact!.commitOutput.root as `0x${string}`,
+              },
+            },
             intent,
             intentHash,
+            proof,
           ),
-        quoteOutputFor: () => quoteOut,
       },
-      { sellToken: WETH_UNICHAIN_SEPOLIA, buyToken: USDC_UNICHAIN_SEPOLIA, amountIn, slippage: 0.5 },
+      {
+        sellToken: WETH_UNICHAIN_SEPOLIA,
+        buyToken: USDC_UNICHAIN_SEPOLIA,
+        amountIn,
+        slippage: 0.5,
+      },
     );
     return run.ok
       ? {
@@ -181,11 +234,8 @@ const main = async (): Promise<void> => {
       : {
           ok: false,
           stage: run.stage,
-          reason:
-            usdCents > CAP_CENTS && run.reason?.startsWith("proof failed:")
-              ? "UNSATISFIABLE_WITNESS"
-              : run.reason,
-          intentHash: latest?.intentHash ?? "",
+          reason: run.reason,
+          intentHash: decision.intentHash,
           usdAmount: String(usdCents),
           quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
           recipient: account.address,

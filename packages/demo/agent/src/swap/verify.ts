@@ -2,9 +2,9 @@
  * Swap gate wiring for the demo agent.
  *
  * Builds the `verify` / `confirmUsd` / `replayGuard` / `registeredCommitment`
- * hooks that `wrapSignerWithProofWithLedger` expects, from the pieces the demo
- * has: the identity artifact, a registry of registered commitments, a lemma
- * client, and a persisted ledger.
+ * hooks that `wrapSignerWithProof` expects, from the pieces the demo has: the
+ * identity artifact, a registry of registered commitments, a lemma client, and
+ * a persisted ledger.
  *
  * Credential validity (B2) is checked here too: the swap proof cannot show
  * expiry/revocation, so the gate checks the credential's lifecycle alongside it.
@@ -285,8 +285,6 @@ export const utcDay = (nowSec: number): string =>
 export type SwapVerifyContext = Readonly<{
   artifact: IdentityArtifact;
   gate: PaymentGate;
-  /** The proof most recently generated for an intent. */
-  latestProof: () => ProveOutput | undefined;
   registry: CommitmentRegistry;
   /** One-time-use store: true if this intent was already signed. */
   isUsed?: (intentHash: `0x${string}`) => boolean;
@@ -294,7 +292,7 @@ export type SwapVerifyContext = Readonly<{
 }>;
 
 /**
- * The demo's assembled `verify` hook for wrapSignerWithProofWithLedger.
+ * The demo's assembled `verify` hook for wrapSignerWithProof.
  *
  * Adds, on top of the public-input match, three checks the swap circuit alone
  * cannot make: the trade is inside the gate ceiling, the intent has not been
@@ -306,6 +304,7 @@ export const verifySwapGate = (
   ctx: SwapVerifyContext,
   intent: SwapIntent,
   intentHash: `0x${string}`,
+  proof: ProveOutput,
 ): Promise<SwapGateVerifyResult> => {
   const nowSec = ctx.nowSec ?? nowSeconds();
   const lifecycle = ctx.artifact.commitOutput.normalized.lifecycle;
@@ -325,12 +324,11 @@ export const verifySwapGate = (
     return Promise.resolve({ ok: false, reason });
   }
 
-  const proof = ctx.latestProof();
   const registered =
     ctx.registry.lookup(ctx.artifact.commitOutput.normalized.identity.agentId) !==
     undefined;
   return Promise.resolve(
-    proof === undefined || !registered
+    !registered
       ? { ok: false, reason: "PROOF_REJECTED" }
       : verifySwapProofPublic(
           {

@@ -14,6 +14,7 @@ const approval = (overrides: Partial<SwapToolApproval> = {}): SwapToolApproval =
     intentId: `0x${"2".repeat(64)}`,
     tradeId: `0x${"3".repeat(64)}`,
     intent: {},
+    proof: { proof: "0xproof", inputs: [] },
     nonce: "0xnonce",
     usdAmount: "800",
     tool: "uniswap.swap",
@@ -39,6 +40,7 @@ describe("fileApprovalLedger", () => {
     const b = fileApprovalLedger(path);
     const stored = await b.lookup(approval().intentHash);
     expect(stored?.nonce).toBe("0xnonce");
+    expect(stored?.proof).toEqual({ proof: "0xproof", inputs: [] });
     expect(await b.lookupByIntentId(approval().intentId)).toEqual(stored);
     expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({
       approvals: { [approval().intentHash]: { tool: "uniswap.swap" } },

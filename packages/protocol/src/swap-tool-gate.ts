@@ -4,22 +4,22 @@
  * The same evaluation is reused by every harness adapter:
  *
  *   tool args → stated trade → quote (USD fixed from the quote) → swap intent
- *     → proof → verification → approval ledger (intent hash + nonce)
+ *     → proof → verification → approval ledger (intent + proof + nonce)
  *
- * The hook is not the enforcement boundary. It is the meaning-layer checkpoint
- * that catches a bad trade early and hands the signer gate an approval keyed by
- * the exact intent hash. The signer gate (`wrapSignerWithProof`) still re-checks
- * the proof and the quote-time USD right before signing; the wallet key stays
- * inside the gated tool.
+ * The hook does not make policy decisions from USD, expiry, recipient, or the
+ * cumulative ledger. Its allow/deny comes from proof generation and proof
+ * verification. The signer gate (`wrapSignerWithProof`) re-verifies the stored
+ * proof and enforces the stateful/address checks before signing; the wallet key
+ * stays inside the gated tool.
  *
  * Anything this function cannot establish is a refusal (`allow: false`), never
  * a silent pass. Tools that do not look like swaps are skipped so the adapter
  * can let the harness run them normally.
  */
 /* eslint-disable functional/functional-parameters -- zero-arg thunks are the promise-chain idiom used here */
+import type { ProveOutput } from "@lemmaoracle/sdk";
 import type { SwapGateVerifyResult } from "./wrap-signer-with-proof.js";
-import { swapIntentId, utcDayWindow } from "./wrap-signer-with-proof.js";
-import type { LedgerStore } from "./wrap-signer-with-proof.js";
+import { swapIntentId } from "./wrap-signer-with-proof.js";
 import {
   hashSwapIntent,
   hashesEqual,
@@ -82,15 +82,6 @@ export type SwapToolGateDefaults = Readonly<{
   nonce?: () => string;
 }>;
 
-export type SwapToolGateBudget = Readonly<{
-  /** Read-only view of the same ledger the signer gate records spend into. */
-  ledger: LedgerStore;
-  agent: string;
-  dailyLimitCents: number;
-  /** Must match the signer gate's window function when one is customised. */
-  window?: (nowSec: number) => string;
-}>;
-
 export type SwapToolGateOptions = Readonly<{
   defaults: SwapToolGateDefaults;
   /** Defaults to a swap/uniswap tool-name matcher. */
@@ -101,22 +92,24 @@ export type SwapToolGateOptions = Readonly<{
     defaults: SwapToolGateDefaults,
     nowSec: number,
   ) => SwapToolRequest;
-  /** Quote the stated trade. Required: the gate never trusts an agent's USD claim. */
+  /** Quote the stated trade. Required to fix the intent's USD value. */
   quote: (request: SwapToolRequest) => Promise<SwapToolQuote>;
   /** Produce a proof bound to the finalized intent. */
   prove: (
     intent: SwapIntent,
     intentHash: `0x${string}`,
-  ) => Promise<Readonly<{ intentHash?: `0x${string}` }> | undefined>;
+  ) => Promise<Readonly<{
+    intentHash?: `0x${string}`;
+    proof: ProveOutput;
+  }>>;
   /** Verify the proof bound to the finalized intent. */
   verify: (
     intent: SwapIntent,
     intentHash: `0x${string}`,
+    proof: ProveOutput,
   ) => Promise<SwapGateVerifyResult> | SwapGateVerifyResult;
-  /** Where allowed intents (hash + nonce) are recorded for the signer gate. */
+  /** Where allowed intents (hash, proof, nonce) are recorded for the signer. */
   approvals: SwapToolApprovalLedger;
-  /** Optional read-only cumulative budget check (recording stays with the gate). */
-  budget?: SwapToolGateBudget;
   /** Unix milliseconds, matching the signer gate's clock convention. */
   now?: () => number;
 }>;
@@ -124,11 +117,6 @@ export type SwapToolGateOptions = Readonly<{
 export type SwapToolGateCode =
   | "INVALID_TOOL_ARGS"
   | "QUOTE_FAILED"
-  | "RECIPIENT_NOT_AGENT"
-  | "INTENT_EXPIRED"
-  | "USD_LIMIT_EXCEEDED"
-  | "CUMULATIVE_LIMIT_EXCEEDED"
-  | "BUDGET_CHECK_FAILED"
   | "PROOF_FAILED"
   | "PROOF_REJECTED"
   | "INTENT_REPLAYED"
@@ -270,53 +258,12 @@ const step = <T>(
       }),
     );
 
-const sameRecipient = (recipient: string, agent: string): boolean =>
-  recipient.toLowerCase() === agent.toLowerCase();
-
-const checkBudget = (
-  budget: SwapToolGateBudget,
-  intent: SwapIntent,
-  nowSec: number,
-): Promise<SwapToolGateDecision | undefined> =>
-  step("BUDGET_CHECK_FAILED", () =>
-    budget.ledger.spent({
-      agent: budget.agent,
-      window: (budget.window ?? utcDayWindow)(nowSec),
-    }),
-  ).then((spent) =>
-    !spent.ok
-      ? spent.decision
-      : spent.value + Number(intent.usdAmount) > budget.dailyLimitCents
-        ? deny(
-            "CUMULATIVE_LIMIT_EXCEEDED",
-            `Daily USD ${String(spent.value + Number(intent.usdAmount))} would exceed ceiling ${String(budget.dailyLimitCents)}`,
-          )
-        : undefined,
-  );
-
-const checkLimits = (
-  options: SwapToolGateOptions,
-  intent: SwapIntent,
-  nowSec: number,
-): Promise<SwapToolGateDecision | undefined> =>
-  BigInt(intent.usdAmount) > BigInt(intent.usdLimit)
-    ? Promise.resolve(
-        deny(
-          "USD_LIMIT_EXCEEDED",
-          `Trade USD ${intent.usdAmount} exceeds limit ${intent.usdLimit}`,
-        ),
-      )
-    : intent.validUntil <= nowSec || intent.deadline <= nowSec
-      ? Promise.resolve(deny("INTENT_EXPIRED", "Swap intent has expired"))
-      : options.budget === undefined
-        ? Promise.resolve(undefined)
-        : checkBudget(options.budget, intent, nowSec);
-
 const recordApproval = (
   options: SwapToolGateOptions,
   call: SwapToolCall,
   intent: SwapIntent,
   intentHash: `0x${string}`,
+  proof: ProveOutput,
   nonce: string,
   nowSec: number,
 ): Promise<SwapToolGateDecision> => {
@@ -325,6 +272,7 @@ const recordApproval = (
     intentId: swapIntentId(intent),
     tradeId: swapTradeId(intent),
     intent,
+    proof,
     nonce,
     usdAmount: intent.usdAmount,
     tool: call.tool,
@@ -382,41 +330,33 @@ const finalizeIntent = (
 ): Promise<SwapToolGateDecision> => {
   const intentHash = hashSwapIntent(intent);
   const nonce = (options.defaults.nonce ?? randomIntentSalt)();
-  return checkLimits(options, intent, nowSec).then((blocked) =>
-    blocked !== undefined
-      ? blocked
-      : step("PROOF_FAILED", () => options.prove(intent, intentHash)).then(
-          (proved) =>
-            !proved.ok
-              ? proved.decision
-              : proved.value !== undefined &&
-                  proved.value.intentHash !== undefined &&
-                  !hashesEqual(proved.value.intentHash, intentHash)
-                ? deny(
-                    "PROOF_FAILED",
-                    "Prover bound a different intent hash",
-                  )
-                : step("PROOF_FAILED", () =>
-                    options.verify(intent, intentHash),
-                  ).then((verified) =>
-                    !verified.ok
-                      ? verified.decision
-                      : !verified.value.ok
-                        ? deny(
-                            "PROOF_REJECTED",
-                            verified.value.reason ??
-                              "Swap intent proof rejected",
-                          )
-                        : recordApproval(
-                            options,
-                            call,
-                            intent,
-                            intentHash,
-                            nonce,
-                            nowSec,
-                          ),
-                  ),
-        ),
+  return step("PROOF_FAILED", () => options.prove(intent, intentHash)).then(
+    (proved) =>
+      !proved.ok
+        ? proved.decision
+        : proved.value.intentHash !== undefined &&
+            !hashesEqual(proved.value.intentHash, intentHash)
+          ? deny("PROOF_FAILED", "Prover bound a different intent hash")
+          : step("PROOF_FAILED", () =>
+              options.verify(intent, intentHash, proved.value.proof),
+            ).then((verified) =>
+              !verified.ok
+                ? verified.decision
+                : !verified.value.ok
+                  ? deny(
+                      "PROOF_REJECTED",
+                      verified.value.reason ?? "Swap intent proof rejected",
+                    )
+                  : recordApproval(
+                      options,
+                      call,
+                      intent,
+                      intentHash,
+                      proved.value.proof,
+                      nonce,
+                      nowSec,
+                    ),
+            ),
   );
 };
 
@@ -431,23 +371,18 @@ const evaluateGated = (
   ).then((parsed) =>
     !parsed.ok
       ? parsed.decision
-      : !sameRecipient(parsed.value.recipient, options.defaults.agent)
-        ? deny(
-            "RECIPIENT_NOT_AGENT",
-            "Buy token recipient must be the agent's own wallet",
-          )
-        : step("QUOTE_FAILED", () => options.quote(parsed.value)).then(
-            (quoted) =>
-              !quoted.ok
-                ? quoted.decision
-                : finalize(
-                    options,
-                    call,
-                    parsed.value,
-                    quoted.value,
-                    nowSec,
-                  ),
-          ),
+      : step("QUOTE_FAILED", () => options.quote(parsed.value)).then(
+          (quoted) =>
+            !quoted.ok
+              ? quoted.decision
+              : finalize(
+                  options,
+                  call,
+                  parsed.value,
+                  quoted.value,
+                  nowSec,
+                ),
+        ),
   );
 };
 

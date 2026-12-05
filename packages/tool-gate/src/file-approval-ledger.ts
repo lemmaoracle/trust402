@@ -3,8 +3,9 @@
  *
  * The hook runs in a separate process from the tool that signs, so the approval
  * has to survive the process boundary. The file stores the exact intent (with
- * its salt) keyed by the salted intent hash, plus a coarse trade id so the tool
- * can find the newest approval for the trade it is about to sign.
+ * its salt), its proof, and a coarse trade id keyed by the salted intent hash,
+ * so the tool can find the newest approval and re-verify the proof before the
+ * trade it is about to sign.
  *
  * Atomicity is demo-grade: writes go through a temp file + rename, but two
  * concurrent hook processes can still race on read-modify-write. Run one gate

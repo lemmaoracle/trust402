@@ -168,21 +168,22 @@ low-entropy trade fields cannot be brute-forced.
 ### Pre-tool hooks (Claude Code / OpenCode)
 
 The same gate can run before a harness executes a swap tool call. The hook is
-the **meaning-layer checkpoint**; the **signature gate is the foundation**, and
-the wallet key stays inside the gated tool — never in the hook.
+the **proof checkpoint**; the **signature gate is the enforcement boundary**,
+and the wallet key stays inside the gated tool — never in the hook.
 
 - `evaluateSwapToolCall({ tool, args })` in `@trust402/protocol` builds the
-  intent from the tool args, fixes USD from the quote, proves and verifies, and
-  records the intent hash + nonce in an approval ledger. Over-limit, malformed,
-  unprovable, or unapproved calls are refused.
+  intent from the tool args, fixes USD from the quote, attempts the proof,
+  verifies it, and records the exact intent + proof in an approval ledger.
+  It does not pre-deny based on USD, expiry, recipient, or cumulative budget:
+  an over-limit trade reaches the prover and fails on the circuit constraint.
 - `@trust402/tool-gate` adapts the core to Claude Code `PreToolUse` and OpenCode
   `tool.execute.before`, and provides a file-backed approval ledger for the
   cross-process case.
 - The tool's signer gate adds `approvedIntentGuard(approvals)` alongside the
   existing cumulative guard. It finds the newest approval by a coarse,
-  quote-independent `tradeId`, then resolves the exact approved intent (same
-  salt). `maxSignatures: 2` covers Permit2 + swap; `confirmUsd` remains the
-  required quote-side re-check.
+  quote-independent `tradeId`, resolves the exact approved intent (same salt),
+  and re-verifies the stored proof. Stateful constraints and recipient/expiry
+  remain enforced inside the signer boundary; `confirmUsd` re-checks the quote.
 - Keep the hook config and approval ledger outside the agent-writable project;
   they are trusted policy inputs. The file ledger uses `0700` directories and
   `0600` files, but a hard boundary against a same-user agent requires a
@@ -197,9 +198,9 @@ signer-gate seam are in
 `docs/weak-points.md` lists, code by code, what is wired today and what is
 explicitly out of scope. In short:
 
-- **Generation goes through the Lemma API.** Non-public witness inputs are sent
-  to the prover service; local proving is a future task. Verification-side
-  selective disclosure holds.
+- **Proof generation is local.** The SDK fetches circuit metadata from Lemma
+  and wasm/zkey artifacts from IPFS, then runs Groth16 with snarkjs in-process.
+  Non-public witness inputs are not sent to a prover service.
 - **The gate sits in front of the signer.** Enforcement strength depends on how
   far the signer is separated (TEE / remote signer / HSM is future work).
 - **Credential validity in the swap path** is carried by `agent-identity-v1`
@@ -221,15 +222,18 @@ The demo agent drives the Uniswap Trading API and never signs on its own:
 |---|---|
 | `swap/trading-api.ts` | `/check_approval`, `/quote`, `/swap`, headers (`x-agent-info`, router 2.0) |
 | `swap/intent.ts` | quote → swap intent (USD from the quoted output, min out from slippage) |
+| `swap/pre-tool.ts` | production pre-tool gate: quote → intent → local proof → approval |
 | `swap/verify.ts` | `proveSwap`, `verifySwapGate`, `confirmUsdFromQuote`, `fileLedger`, registry |
-| `swap/runner.ts` | end-to-end: quote → intent → prove → gate → sign → `/swap` → send |
+| `swap/runner.ts` | approved intent → signer gate → `/swap` → send |
 | `swap/dry-run.ts` | offline run of the gate pipeline (no network, no key) |
-| `scenario.ts` | scenario v2.1 copy: $8 detergent (signed) vs $62 multipack (refused) |
+| `scenario.ts` | scenario v2.1 copy: $8 detergent (signed) vs $62 multipack (unprovable) |
 
-The agent's signatures go through `wrapSignerWithProofWithLedger`, so a Permit2
-approval or the swap tx is refused before signing unless the proof is bound to
-this intent, the USD re-check matches the quote, the intent is unused, and the
-budget holds. The offline dry run exercises that whole path without a key:
+The scenario runs the same seam as the production hook: the pre-tool gate
+records the exact intent and proof, then `runGatedSwap` looks up that approval
+and composes `approvedIntentGuard` with the cumulative ledger. A Permit2
+approval or the swap tx is refused before signing unless the stored proof,
+recipient, USD re-check, replay guard, and budget all hold. The offline dry run
+exercises the gate path without a key:
 
 ```bash
 cd packages/demo/agent
@@ -276,9 +280,9 @@ generation fails before any signature. Tune pacing via
 `packages/demo/agent/src/pacing.ts` (`DEMO_PACE` scales all waits).
 
 `run-swap` runs a single swap live: `/check_approval` → `/quote` → intent →
-`swap-intent-v1` proof (Lemma) → gate → sign → `/swap` → send. A trade over the
-mandate cannot satisfy the circuit, so no valid proof can be formed; it is stopped
-before a proof is requested (`USD_LIMIT_EXCEEDED`).
+local `swap-intent-v1` proof → approval ledger → signer gate → sign → `/swap` →
+send. A trade over the mandate reaches the local prover and fails the circuit
+constraint (`PROOF_FAILED`), so no approval is recorded and the signer refuses.
 
 ### Continuity
 

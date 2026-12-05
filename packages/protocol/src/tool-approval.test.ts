@@ -40,6 +40,7 @@ const approval: SwapToolApproval = {
   intentId: swapIntentId(intent),
   tradeId: swapTradeId(intent),
   intent,
+  proof: { proof: "0xproof", inputs: [] },
   nonce: "0xnonce",
   usdAmount: "800",
   tool: "uniswap.swap",
