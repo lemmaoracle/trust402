@@ -65,5 +65,5 @@ export const displaySwapSummary = async (input: SwapSummaryInput): Promise<void>
     console.log(chalk.dim("  (dry run — no chain state changed)\n"));
   }
 
-  await (input.dry ? Promise.resolve() : waitForKeypress("Finish"));
+  await waitForKeypress("Finish");
 };

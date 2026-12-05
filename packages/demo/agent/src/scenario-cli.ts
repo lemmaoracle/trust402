@@ -41,7 +41,7 @@ const DRY = process.argv.includes("--dry");
 const MODE = DRY ? "dry" : "film";
 
 const holdForCamera = (prompt: string): Promise<void> =>
-  DRY ? Promise.resolve() : waitForKeypress(prompt);
+  waitForKeypress(prompt);
 
 const confirmForCamera = (prompt: string): Promise<boolean> =>
   DRY ? Promise.resolve(true) : askYesNo(prompt);

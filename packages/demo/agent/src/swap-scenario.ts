@@ -43,7 +43,7 @@ export type ScenarioDeps = Readonly<{
   balances: () => Promise<ScenarioBalances>;
   /** Run a trade for `usdCents` of USDC; returns what happened. */
   trade: (usdCents: number) => Promise<ExecutedSwap>;
-  /** TUI Enter gate; the caller supplies a no-op for dry rehearsal. */
+  /** TUI Enter gate; dry rehearsal uses the same phase boundaries. */
   hold: (prompt: string) => Promise<void>;
   /** TUI consent gate; the caller supplies auto-yes for dry rehearsal. */
   confirm: (prompt: string) => Promise<boolean>;
