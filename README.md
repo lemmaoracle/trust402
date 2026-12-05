@@ -220,7 +220,8 @@ explicitly out of scope. In short:
 - **Proofs for the same agent share one credential commitment**, so they are
   linkable from attestations.
 - **The `swap-intent-v3` trusted setup is a single-contributor demo setup**, not
-  a production ceremony.
+  a production ceremony. `@lemmaoracle/cauldron` can run the setup in a TEE;
+  that migration is future work and has not been executed here.
 
 ### Demo: proof-gated swap (`packages/demo/agent/src/swap`)
 

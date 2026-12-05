@@ -93,6 +93,8 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
 ### C2. `swap-intent-v3` の trusted setup と verifier
 - **提出文で線を引く**：「デモ用の setup ceremony（単独 contribute）。
   本番は複数参加の ceremony と別の vkey を使用」。
+- **将来**：`@lemmaoracle/cauldron` を使えば TEE 上で setup を実行できる。
+  今回は未実施で、現在の vkey は demo 用のまま。
 - **現状**：v3 は Lemma に IPFS artifact 付きで登録済み。オンチェーン verifier は
   デプロイ用 wallet の gas 不足のため未登録で、demo は proof の public binding を
   ローカル確認する。verifier デプロイ後に再登録が必要。
