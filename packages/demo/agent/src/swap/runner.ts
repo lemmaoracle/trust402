@@ -26,12 +26,11 @@ import type { ProveOutput } from "@lemmaoracle/sdk";
 import {
   checkApproval,
   quote,
-  quoteOutput,
   swap,
   type ClassicQuote,
   type TradingApiConfig,
 } from "./trading-api.js";
-import { usdCentsFromUsdcOut } from "./intent.js";
+import { usdCentsForQuote } from "./intent.js";
 
 /** Unichain Sepolia, minimal config for sending a raw tx. */
 export const unichainSepolia = defineChain({
@@ -209,7 +208,7 @@ export const runGatedSwap = async (
         deps.verify(gatedIntent, intentHash, preApproval.proof),
       confirmUsd: (input) =>
         Promise.resolve(
-          usdCentsFromUsdcOut(quoteOutput(q)) === Number(input.usdAmount)
+          usdCentsForQuote(q) === Number(input.usdAmount)
             ? { ok: true }
             : { ok: false, reason: "quote moved since the intent was built" },
         ),

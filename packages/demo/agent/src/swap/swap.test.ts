@@ -7,6 +7,7 @@ import {
 import {
   intentFromQuote,
   minAmountOutFromQuote,
+  usdCentsForQuote,
   usdCentsFromUsdcOut,
 } from "./intent.js";
 
@@ -37,6 +38,11 @@ describe("usdCentsFromUsdcOut", () => {
   it("converts 6-decimal USDC to USD cents", () => {
     expect(usdCentsFromUsdcOut("8000000")).toBe(800);
     expect(usdCentsFromUsdcOut("62000000")).toBe(6200);
+  });
+
+  it("rounds the live quote to the same integer cents the intent stores", () => {
+    expect(usdCentsForQuote(quote("8104321"))).toBe(810);
+    expect(usdCentsForQuote(quote("8105678"))).toBe(811);
   });
 });
 
