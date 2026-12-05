@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { bar, budgetLine, shortAddr, usd } from "./swap-visuals.js";
+import { describe, it, expect, vi } from "vitest";
+import { bar, budgetLine, refusalCard, shortAddr, usd } from "./swap-visuals.js";
 import { PACING, ms, scaleFor } from "./pacing.js";
 import { refusalMessage } from "./scenario.js";
 
@@ -30,6 +30,20 @@ describe("show visuals", () => {
   it("refusal message maps the cap codes to the soft ask-back", () => {
     expect(refusalMessage("USD_LIMIT_EXCEEDED")).toContain("Raise the limit, or order just one?");
     expect(refusalMessage("CUMULATIVE_LIMIT_EXCEEDED")).toContain("Raise the limit");
+  });
+
+  it("shows that the circuit cannot produce a valid proof", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      refusalCard(6200, 5000, "USD_LIMIT_EXCEEDED");
+      const output = log.mock.calls.flat().join("\n");
+      expect(output).toContain("No witness satisfies the circuit");
+      expect(output).toContain("proof cannot be formed");
+      expect(output).toContain("Signatures: 0");
+      expect(output).not.toContain("PROOF REJECTED");
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

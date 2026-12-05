@@ -130,12 +130,15 @@ export const refusalCard = (
   capCents: number,
   code: string,
 ): void => {
-  heading("PROOF REJECTED — NOTHING SIGNED");
+  heading("NO VALID PROOF — NOTHING SIGNED");
   console.log(
-    chalk.bold.red(`│  ${usd(attemptedCents)} > ${usd(capCents)} monthly cap`) +
-      chalk.dim(`  — ${code}`),
+    chalk.bold.red(`│  ${usd(attemptedCents)} > ${usd(capCents)} delegated cap`),
+  );
+  console.log(
+    chalk.white("│  No witness satisfies the circuit — proof cannot be formed."),
   );
   console.log(chalk.white(`│  Signatures: 0 — nothing was signed.`));
+  console.log(chalk.dim(`│  ${code}`));
   console.log(chalk.dim(`└${"─".repeat(62)}┘`));
 };
 

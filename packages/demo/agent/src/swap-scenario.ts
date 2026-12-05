@@ -99,7 +99,10 @@ const runSuccess = async (
   displayPhaseBanner("Phase 3: <AGENT> Noticed a Shortage", "cyan");
   await say("  I checked the household stock.", mode);
   stockLine("Detergent", 2, 6, "runs out in ~3 days");
-  console.log(chalk.white(`\n  "Detergent is down to 2 loads — about 3 days. Buy more?"`));
+  await say(
+    chalk.white('\n  "Detergent is down to 2 loads — about 3 days. Buy more?"'),
+    mode,
+  );
   await p.hold("Continue");
 
   // Phase 4 — the user answers for real.
@@ -184,12 +187,12 @@ const runRefusal = async (
 
   // Only after the real consent does the over-cap basket reach the gate.
   const trade = await deps.trade(attemptedCents);
-  displayPhaseBanner("Phase 7: REFUSED — Nothing Signed", "red");
+  displayPhaseBanner("Phase 7: PROOF CANNOT BE FORMED — Nothing Signed", "red");
   await sleep(ms(Math.round(PACING.gateBeatMs / 2), mode));
   refusalCard(attemptedCents, capCents, trade.reason ?? "USD_LIMIT_EXCEEDED");
   console.log(
     chalk.dim(
-      `\n  (user said yes · agent still did not sign · ${trade.ok ? "unexpected" : "proof won"})`,
+      `\n  (user said yes · ${trade.ok ? "unexpected" : "no valid proof can exist"} · nothing was signed)`,
     ),
   );
   await p.hold("Continue");

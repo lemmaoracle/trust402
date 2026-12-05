@@ -171,6 +171,8 @@ const main = async (): Promise<void> => {
         };
   };
 
+  await holdForCamera("Continue to Phase 1");
+
   displayPhaseBanner("Phase 1: <AGENT> Loaded", "cyan");
   console.log(chalk.dim("  Skill: swap-integration · x402 payments · proof-gated signing"));
   console.log(chalk.dim(`  Agent wallet ${shortAddr(account.address)}${DRY ? " (dry)" : ""}`));
