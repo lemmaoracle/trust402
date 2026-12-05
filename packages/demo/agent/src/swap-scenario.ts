@@ -51,7 +51,20 @@ export type ScenarioDeps = Readonly<{
 const fmtDeadline = (unix: number): string =>
   new Date(unix * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z";
 
-const pace = (mode: PaceMode) => ({
+// The closing line is the one scripted sentence longer than an 80-column
+// terminal; wrap it on word boundaries so a recording never shows a hard
+// terminal wrap (which reads as a broken line, not a pause).
+const wrapWords = (text: string, width: number, indent: string): ReadonlyArray<string> =>
+  text
+    .split(" ")
+    .reduce<ReadonlyArray<string>>((lines, word) => {
+      const last = lines[lines.length - 1] ?? "";
+      return last.length + 1 + word.length <= width || lines.length === 0
+        ? [...lines.slice(0, -1), last === "" ? word : `${last} ${word}`]
+        : [...lines, `${indent}${word}`];
+    }, [""]);
+
+const paced = (mode: PaceMode) => ({
   spinnerMinMs: () => ms(PACING.spinnerMinMs, mode),
   hold: (prompt: string) => (mode === "dry" ? Promise.resolve() : waitForKeypress(prompt)),
 });
@@ -69,7 +82,7 @@ const runSuccess = async (
   initial: ScenarioBalances,
   capCents: number,
 ): Promise<ExecutedSwap> => {
-  const p = pace(mode);
+  const p = paced(mode);
 
   // Phase 3 — the agent notices.
   displayPhaseBanner("Phase 3: <AGENT> Noticed a Shortage", "cyan");
@@ -135,7 +148,7 @@ const runRefusal = async (
   capCents: number,
   trade: ExecutedSwap,
 ): Promise<void> => {
-  const p = pace(mode);
+  const p = paced(mode);
 
   // Phase 7 — the air changes here: a different banner, no typewriter, so the
   // refusal reads as a hard stop, not a step.
@@ -155,7 +168,10 @@ const runRefusal = async (
     ),
   );
   await p.hold("Continue");
-  console.log(chalk.white(`\n  Agent: "${refusalMessage(trade.reason ?? "USD_LIMIT_EXCEEDED")}"`));
+  const closing = wrapWords(refusalMessage(trade.reason ?? "USD_LIMIT_EXCEEDED"), 66, "");
+  const quoted = closing.map((line, i) => (i === 0 ? `  Agent: "${line}` : `          ${line}`));
+  const last = quoted.length - 1;
+  console.log(chalk.white(`\n${quoted.map((line, i) => (i === last ? `${line}"` : line)).join("\n")}`));
   await p.hold("Continue to summary");
 };
 
@@ -176,7 +192,7 @@ export const runSwapScenario = async (
     balanceWeth: initial.weth,
     balanceUsd: initial.usd,
   });
-  await pace(mode).hold("Continue");
+  await paced(mode).hold("Continue");
 
   const ok = await runSuccess(deps, mode, input.spendUsd, initial, input.capCents);
 
