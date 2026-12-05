@@ -109,6 +109,6 @@ describe("swapIntentWitness", () => {
   });
 
   it("exposes the circuit id", () => {
-    expect(SWAP_INTENT_CIRCUIT_ID).toBe("swap-intent-v2");
+    expect(SWAP_INTENT_CIRCUIT_ID).toBe("swap-intent-v3");
   });
 });

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build swap-intent-v2 after role-spend-limit-v1 (which creates the pot12 ptau).
+# Build swap-intent-v3 after role-spend-limit-v1 (which creates the pot12 ptau).
 #
 #   pnpm build:circuit            # role-spend-limit-v1
 #   bash scripts/build-swap-intent.sh
 #
-# v2 adds the recipient/agent equality and intent-expiry constraints on top of
+# v3 adds the recipient/agent equality and intent-expiry constraints on top of
 # the v1 role + spend + intent-binding checks.
 
 CIRCUIT_NAME="swap-intent"
-CIRCUIT_ID="swap-intent-v2"
+CIRCUIT_ID="swap-intent-v3"
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SRC_DIR="$SCRIPT_DIR/src"
 BUILD_DIR="$SCRIPT_DIR/build"
@@ -63,8 +63,8 @@ $SNARKJS zkey export verificationkey \
 echo "→ exporting Solidity verifier"
 $SNARKJS zkey export solidityverifier \
   "$BUILD_DIR/${CIRCUIT_ID}_final.zkey" \
-  "$BUILD_DIR/SwapIntentVerifierV2.sol"
-sed -i 's/contract Groth16Verifier/contract SwapIntentVerifierV2/' \
-  "$BUILD_DIR/SwapIntentVerifierV2.sol"
+  "$BUILD_DIR/SwapIntentVerifierV3.sol"
+sed -i 's/contract Groth16Verifier/contract SwapIntentVerifierV3/' \
+  "$BUILD_DIR/SwapIntentVerifierV3.sol"
 
 echo "✓ $CIRCUIT_ID built"

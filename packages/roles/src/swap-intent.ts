@@ -1,5 +1,5 @@
 /**
- * swap-intent-v2 — Proof-Before-Swap witness for Trust402.
+ * swap-intent-v3 — Proof-Before-Swap witness for Trust402.
  *
  * Role-spend-limit-v1 proves "role + spend limit" but says nothing about which
  * trade. This circuit fixes that: `intentHash` is a public input passed through
@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { poseidon4 } from "poseidon-lite";
 import type { PaymentGate } from "./index.js";
 
-export const SWAP_INTENT_CIRCUIT_ID = "swap-intent-v2";
+export const SWAP_INTENT_CIRCUIT_ID = "swap-intent-v3";
 
 const BN254_PRIME = BigInt(
   "21888242871839275222246405745257275088548364400416034343698204186575808495617",
@@ -85,7 +85,7 @@ export type SwapIntentWitness = Readonly<{
 }>;
 
 /**
- * Build a witness for swap-intent-v2. `roleHash` / `roleGateCommitment` use
+ * Build a witness for swap-intent-v3. `roleHash` / `roleGateCommitment` use
  * the same fieldHash + Poseidon4 scheme as role-spend-limit-v1, so the same
  * credential can be used for both circuits.
  */

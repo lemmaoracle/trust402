@@ -125,7 +125,7 @@ export const fileRegistry = (
   };
 };
 
-// ── Proof (swap-intent-v2) ─────────────────────────────────────────────
+// ── Proof (swap-intent-v3) ─────────────────────────────────────────────
 
 export type SwapProofResult = Readonly<{
   intent: SwapIntent;
@@ -180,7 +180,7 @@ export const proveSwap = (
 const hashOfIntent = (intent: SwapIntent): `0x${string}` =>
   hashSwapIntent(intent);
 
-/** The public inputs of a swap-intent-v2 proof, in circuit order. */
+/** The public inputs of a swap-intent-v3 proof, in circuit order. */
 export type SwapProofPublicInputs = Readonly<{
   requiredRoleHash: string;
   maxSpend: string;

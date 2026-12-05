@@ -167,7 +167,7 @@ pnpm test
 # Type-check
 pnpm type-check
 
-# Build swap-intent-v2 (requires circom and the role-spend-limit ptau)
+# Build swap-intent-v3 (requires circom and the role-spend-limit ptau)
 cd circuits && pnpm build:swap-intent
 ```
 
@@ -183,17 +183,17 @@ export PINATA_SECRET_API_KEY=your-pinata-secret
 # Register role-spend-limit-v1
 pnpm register
 
-# Deploy and register swap-intent-v2 (Unichain Sepolia)
+# Deploy and register swap-intent-v3 (Unichain Sepolia)
 export AGENT_PRIVATE_KEY=0x...
 cd circuits
-forge script script/DeploySwapIntentV2.s.sol --rpc-url unichain_sepolia --broadcast
+forge script script/DeploySwapIntentV3.s.sol --rpc-url unichain_sepolia --broadcast
 # Copy the deployed address, then:
-export SWAP_INTENT_V2_VERIFIER_ADDRESS=0x...
-pnpm --filter @trust402/roles register:swap-intent-v2
+export SWAP_INTENT_V3_VERIFIER_ADDRESS=0x...
+pnpm --filter @trust402/roles register:swap-intent-v3
 ```
 
-If Pinata is unavailable, `SWAP_INTENT_V2_WASM_URL` and
-`SWAP_INTENT_V2_ZKEY_URL` may point at an HTTPS mirror; registration then uses
+If Pinata is unavailable, `SWAP_INTENT_V3_WASM_URL` and
+`SWAP_INTENT_V3_ZKEY_URL` may point at an HTTPS mirror; registration then uses
 `type: "https"` instead of uploading to IPFS.
 
 ## Requirements
