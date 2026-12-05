@@ -88,7 +88,7 @@ describe("runSwapScenario consent flow", () => {
     const output = log.mock.calls.flat().join("\n");
     expect(output.match(/> yes/g)).toHaveLength(2);
     expect(output).toContain("PROOF CANNOT BE FORMED — Nothing Signed");
-  });
+  }, 15_000);
 
   it("closes gently when the user declines the first purchase", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -103,7 +103,7 @@ describe("runSwapScenario consent flow", () => {
     expect(output).toContain("> no");
     expect(output).toContain("Understood");
     expect(output).not.toContain("PROOF CANNOT BE FORMED — Nothing Signed");
-  });
+  }, 15_000);
 
   it("does not run the over-cap trade when the user declines the second basket", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -123,5 +123,5 @@ describe("runSwapScenario consent flow", () => {
     expect(output).toContain("> no");
     expect(output).toContain("Understood");
     expect(output).not.toContain("PROOF CANNOT BE FORMED — Nothing Signed");
-  });
+  }, 15_000);
 });

@@ -40,8 +40,8 @@ describe("show visuals", () => {
       return true;
     });
     try {
-      const thinking = agentThinking("dry");
-      await vi.advanceTimersByTimeAsync(1000);
+      const thinking = agentThinking();
+      await vi.advanceTimersByTimeAsync(2500);
       await thinking;
       const output = writes.join("");
       expect(output).toContain("▌");
