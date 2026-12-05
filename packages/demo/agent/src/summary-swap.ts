@@ -42,7 +42,7 @@ export const displaySwapSummary = async (input: SwapSummaryInput): Promise<void>
     }
   }
   if (input.refusedCents !== undefined) {
-    console.log(chalk.red(`    ✗ second basket ${usd(input.refusedCents)} > cap — refused, 0 signatures`));
+    console.log(chalk.red(`    ✗ second basket ${usd(input.refusedCents)} > cap — no valid proof, 0 signatures`));
   }
 
   console.log(chalk.cyan("\n  Attestation"));
@@ -58,7 +58,7 @@ export const displaySwapSummary = async (input: SwapSummaryInput): Promise<void>
         ? input.spentCents > 0
           ? "\n  The user said no to the second basket. Nothing more was signed.\n"
           : "\n  The user said no. Nothing was ordered.\n"
-        : "\n  The user said yes. The proof said no. Nothing was signed.\n",
+        : "\n  The user said yes. No valid proof could be formed. Nothing was signed.\n",
     ),
   );
   if (input.dry) {

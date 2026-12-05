@@ -267,13 +267,14 @@ pnpm run-swap 0.00027     # real proof-gated swap (~$8 USDC)
 ```
 
 `pnpm scenario` runs the full narrated demo (phase banners, contract box, quote card,
-proof gate, and the refused basket). `pnpm scenario --dry` runs the same beats at
+proof gate, and the unprovable basket). `pnpm scenario --dry` runs the same beats at
 rehearsal speed with no chain I/O, so you can rehearse the recording. Tune pacing
 via `packages/demo/agent/src/pacing.ts` (`DEMO_PACE` scales all waits).
 
 `run-swap` runs a single swap live: `/check_approval` → `/quote` → intent →
 `swap-intent-v1` proof (Lemma) → gate → sign → `/swap` → send. A trade over the
-mandate is refused with `USD_LIMIT_EXCEEDED` before any proof is generated.
+mandate cannot satisfy the circuit, so no valid proof can be formed; it is stopped
+before a proof is requested (`USD_LIMIT_EXCEEDED`).
 
 ### Continuity
 

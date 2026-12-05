@@ -24,6 +24,7 @@ describe("scenario v2.1", () => {
   });
 
   it("shows a refusal message that asks back", () => {
+    expect(refusalMessage("USD_LIMIT_EXCEEDED")).toContain("No valid proof can be formed");
     expect(refusalMessage("USD_LIMIT_EXCEEDED")).toContain("Raise the limit, or order just one?");
     expect(refusalMessage("USD_MISMATCH")).toContain("Raise the limit");
     expect(refusalMessage("INTENT_REPLAYED")).toContain("already signed once");
