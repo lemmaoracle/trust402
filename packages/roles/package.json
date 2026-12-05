@@ -25,7 +25,8 @@
     "lint:fix": "eslint src/ --fix",
     "register": "tsx scripts/register-circuit.ts",
     "deploy-verifier": "cd circuits && pnpm deploy-verifier",
-    "register:swap-intent": "tsx scripts/register-swap-intent.ts"
+    "deploy-swap-intent-v2": "cd circuits && forge script script/DeploySwapIntentV2.s.sol --rpc-url unichain_sepolia --broadcast",
+    "register:swap-intent-v2": "tsx scripts/register-swap-intent.ts"
   },
   "dependencies": {
     "@lemmaoracle/agent": "^0.0.35",

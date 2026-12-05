@@ -40,11 +40,11 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
 - **提出文で線を引く**：「ゲートは署名者の手前に置く設計。強制力は署名者の分離度
   に依存し、TEE・リモート署名者・HSM への分離は未実装」。
 
-### B2. swap 経路に失効・有効期限が入っていない
-- `swap-intent-v1` に lifecycle 入力が無い。`nowSec` は freshness のみ。
-- **提出までに配線する（demo 側 verify）**：demo の `verify` で
-  `agent-identity-v1` の有効性（未失効・期限内）を併せて確認。間に合わなければ
-  「身元の有効性は agent-identity-v1 が担い、swap 証明とは別に提示する」と明記。
+### B2. credential lifecycle は swap circuit の外
+- `swap-intent-v2` は intent の recipient / validUntil / deadline を証明するが、
+  credential 自体の失効・有効期限は回路入力に無い。
+- **配線済み**：署名ゲートの `verify` が `agent-identity-v1` の lifecycle
+  （未失効・期限内）を併せて確認する。身元の有効性は swap 証明とは別の証明が担う。
 
 ### B3. 累積上限と nonce の一回性
 - **配線済み**：署名者ラッパーの `replayGuard` に `approvedIntentGuard`（pre-tool
@@ -61,7 +61,7 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
 
 ### B5. フック層は proof checkpoint、強制力の土台は署名ゲート
 - `PreToolUse`（Claude Code）と `tool.execute.before`（OpenCode）は、ツール実行前に
-  args から取引を読み、quote で USD を固定して `swap-intent-v1` を prove / verify し、
+  args から取引を読み、quote で USD を固定して `swap-intent-v2` を prove / verify し、
   intent・proof・nonce を承認台帳へ記録する。拒否ならツールは実行されない。
 - フックは USD・期限・recipient・累積予算を事前判定しない。proof が作れるかで
   allow / deny を決め、上限超過は circuit assertion で `PROOF_FAILED` になる。状態を持つ累積予算、replay、recipient、expiry は署名ゲートが強制する。
@@ -90,9 +90,12 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
 - **残る線**：pin する値の出所（レジストリ）は demo が供給する。上流の発行者署名
   検証まではスコープ外と明記。
 
-### C2. `swap-intent-v1` の trusted setup が単独 contribute
-- **提出文で線を引く**：「デモ用の setup ceremony（802 制約・単独 contribute）。
+### C2. `swap-intent-v2` の trusted setup と verifier
+- **提出文で線を引く**：「デモ用の setup ceremony（単独 contribute）。
   本番は複数参加の ceremony と別の vkey を使用」。
+- **現状**：v2 は Lemma に HTTPS artifact mirror で登録済み。オンチェーン verifier は
+  デプロイ用 wallet の gas 不足のため未登録で、demo は proof の public binding を
+  ローカル確認する。verifier デプロイ後に再登録が必要。
 
 ### C3. 実行時の Lemma / IPFS 依存（A1 と同根）
 - **提出文で線を引く / 将来課題**：circuit metadata は Lemma API、wasm/zkey は

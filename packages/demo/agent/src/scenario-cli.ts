@@ -204,6 +204,7 @@ const main = async (): Promise<void> => {
             {
               artifact: liveArtifact!,
               gate,
+              agentAddress: account.address,
               registry: {
                 lookup: () =>
                   liveArtifact!.commitOutput.root as `0x${string}`,

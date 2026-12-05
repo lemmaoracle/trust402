@@ -81,6 +81,7 @@ export const createDemoPreToolGate = (
             artifact: deps.artifact,
             gate: deps.gate,
             intentSalt: intent.salt,
+            agentAddress: deps.account,
           },
           intent,
         ),
@@ -94,6 +95,7 @@ export const createDemoPreToolGate = (
           {
             artifact: deps.artifact,
             gate: deps.gate,
+            agentAddress: deps.account,
             registry: {
               lookup: () =>
                 deps.artifact.commitOutput.root as `0x${string}`,

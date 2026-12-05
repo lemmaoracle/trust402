@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build swap-intent-v1 after role-spend-limit-v1 (which creates the pot12 ptau).
+# Build swap-intent-v2 after role-spend-limit-v1 (which creates the pot12 ptau).
 #
 #   pnpm build:circuit            # role-spend-limit-v1
 #   bash scripts/build-swap-intent.sh
 #
-# The intent hash is public and bound to the attempt through Poseidon4, so the
-# circuit is the same shape as role-spend-limit-v1 plus a few constraints.
+# v2 adds the recipient/agent equality and intent-expiry constraints on top of
+# the v1 role + spend + intent-binding checks.
 
 CIRCUIT_NAME="swap-intent"
-CIRCUIT_ID="swap-intent-v1"
+CIRCUIT_ID="swap-intent-v2"
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SRC_DIR="$SCRIPT_DIR/src"
 BUILD_DIR="$SCRIPT_DIR/build"
@@ -59,5 +59,12 @@ echo "→ exporting verification key"
 $SNARKJS zkey export verificationkey \
   "$BUILD_DIR/${CIRCUIT_ID}_final.zkey" \
   "$BUILD_DIR/${CIRCUIT_ID}_vkey.json"
+
+echo "→ exporting Solidity verifier"
+$SNARKJS zkey export solidityverifier \
+  "$BUILD_DIR/${CIRCUIT_ID}_final.zkey" \
+  "$BUILD_DIR/SwapIntentVerifierV2.sol"
+sed -i 's/contract Groth16Verifier/contract SwapIntentVerifierV2/' \
+  "$BUILD_DIR/SwapIntentVerifierV2.sol"
 
 echo "✓ $CIRCUIT_ID built"

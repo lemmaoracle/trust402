@@ -21,6 +21,7 @@ const GATE = { role: "purchaser", maxSpend: 5000 };
 const INTENT_HASH = `0x${"11".repeat(32)}` as const;
 const INTENT_SALT = "42";
 const NOW = 1_700_000_000;
+const AGENT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 
 describe("intentField", () => {
   it("reduces a hash into the BN254 field", () => {
@@ -77,7 +78,15 @@ describe("swapIntentWitness", () => {
     const w = swapIntentWitness(
       GATE,
       CONNECTION,
-      { intentHash: INTENT_HASH, attemptedSpendUsd: 800, intentSalt: INTENT_SALT },
+      {
+        intentHash: INTENT_HASH,
+        attemptedSpendUsd: 800,
+        intentSalt: INTENT_SALT,
+        recipient: AGENT,
+        validUntil: NOW + 60,
+        deadline: NOW + 60,
+      },
+      AGENT,
       NOW,
     );
     expect(w.intentHash).toBe(intentField(INTENT_HASH));
@@ -93,9 +102,13 @@ describe("swapIntentWitness", () => {
       ),
     );
     expect(w.requiredRoleHash).toBe(w.roleHash);
+    expect(w.agentAddress).toBe(BigInt(AGENT).toString());
+    expect(w.recipient).toBe(w.agentAddress);
+    expect(w.validUntil).toBe(String(NOW + 60));
+    expect(w.deadline).toBe(String(NOW + 60));
   });
 
   it("exposes the circuit id", () => {
-    expect(SWAP_INTENT_CIRCUIT_ID).toBe("swap-intent-v1");
+    expect(SWAP_INTENT_CIRCUIT_ID).toBe("swap-intent-v2");
   });
 });

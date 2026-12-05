@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Register swap-intent-v1 on the Lemma oracle so `proveSwapIntent` works.
+ * Register swap-intent-v2 on the Lemma oracle so `proveSwapIntent` works.
  *
  * Mirrors register-circuit.ts: upload the wasm/zkey to IPFS (Pinata), then
  * register the circuit metadata with the on-chain Groth16 verifier. The demo
@@ -36,8 +36,13 @@ if (fs.existsSync(envrcPath)) {
 const LEMMA_API_KEY = process.env.LEMMA_API_KEY;
 const PINATA_API_KEY = process.env.PINATA_API_KEY;
 const PINATA_SECRET_API_KEY = process.env.PINATA_SECRET_API_KEY;
-const VERIFIER = process.env.SWAP_INTENT_VERIFIER_ADDRESS ?? process.env.ROLES_VERIFIER_ADDRESS;
+const WASM_URL = process.env.SWAP_INTENT_V2_WASM_URL;
+const ZKEY_URL = process.env.SWAP_INTENT_V2_ZKEY_URL;
+const VERIFIER = process.env.SWAP_INTENT_V2_VERIFIER_ADDRESS;
 const CHAIN_ID = Number(process.env.CHAIN_ID ?? 1301);
+const pinnedUrls =
+  WASM_URL !== undefined && WASM_URL.length > 0 &&
+  ZKEY_URL !== undefined && ZKEY_URL.length > 0;
 
 const upload = (filePath: string, name: string): Promise<string> => {
   const form = new FormData();
@@ -53,25 +58,52 @@ const upload = (filePath: string, name: string): Promise<string> => {
 };
 
 const main = async (): Promise<void> => {
-  if ([LEMMA_API_KEY, PINATA_API_KEY, PINATA_SECRET_API_KEY].some((v) => !v)) {
-    return Promise.reject(new Error("Missing LEMMA_API_KEY / PINATA_API_KEY / PINATA_SECRET_API_KEY"));
+  if (
+    LEMMA_API_KEY === undefined ||
+    (!pinnedUrls && (!PINATA_API_KEY || !PINATA_SECRET_API_KEY))
+  ) {
+    return Promise.reject(
+      new Error(
+        "Missing LEMMA_API_KEY, or PINATA keys / SWAP_INTENT_V2_*_URL",
+      ),
+    );
   }
-  const wasm = path.join(PKG_ROOT, "circuits/build/swap-intent_js/swap-intent.wasm");
-  const zkey = path.join(PKG_ROOT, "circuits/build/swap-intent_final.zkey");
-  const [wasmUrl, zkeyUrl] = await Promise.all([
-    upload(wasm, "swap-intent-v1.wasm"),
-    upload(zkey, "swap-intent-v1_final.zkey"),
-  ]);
+  const wasm = path.join(PKG_ROOT, "circuits/build/swap-intent-v2_js/swap-intent-v2.wasm");
+  const zkey = path.join(PKG_ROOT, "circuits/build/swap-intent-v2_final.zkey");
+  const [wasmUrl, zkeyUrl] = pinnedUrls
+    ? [WASM_URL!, ZKEY_URL!]
+    : await Promise.all([
+        upload(wasm, "swap-intent-v2.wasm"),
+        upload(zkey, "swap-intent-v2_final.zkey"),
+      ]);
   const client: LemmaClient = create({ apiBase: "https://workers.lemma.workers.dev", apiKey: LEMMA_API_KEY! });
   const meta: CircuitMeta = {
-    circuitId: "swap-intent-v1",
+    circuitId: "swap-intent-v2",
     schema: "passthrough-v1",
-    description: "Role + USD ceiling bound to a public swap intent hash (Poseidon4(intentHash, attemptedSpend, intentSalt, nowSec)).",
-    inputs: ["requiredRoleHash", "maxSpend", "nowSec", "roleGateCommitment", "credentialCommitmentPublic", "intentHash", "intentBinding"],
+    description: "Role + spend ceiling + recipient/expiry, bound to a public swap intent hash.",
+    inputs: [
+      "requiredRoleHash",
+      "maxSpend",
+      "nowSec",
+      "roleGateCommitment",
+      "credentialCommitmentPublic",
+      "intentHash",
+      "intentBinding",
+      "agentAddress",
+      "recipient",
+      "validUntil",
+      "deadline",
+    ],
     verifiers: VERIFIER === undefined
       ? []
       : [{ type: "onchain" as const, address: VERIFIER, chainId: CHAIN_ID, alg: "groth16-bn254-snarkjs" }],
-    artifact: { location: { type: "ipfs", wasm: wasmUrl, zkey: zkeyUrl } },
+    artifact: {
+      location: {
+        type: pinnedUrls ? "https" : "ipfs",
+        wasm: wasmUrl,
+        zkey: zkeyUrl,
+      },
+    },
   };
   const result = await circuits.register(client, meta);
   console.log("circuit registered:", result.circuitId);

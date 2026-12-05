@@ -50,12 +50,17 @@ const proofFor = (i: ReturnType<typeof intent>): ProveOutput => ({
     "role", "5000", String(NOW), "commit", ROOT,
     (BigInt(hashSwapIntent(i)) % BN254).toString(),
     swapIntentBinding({ intentHash: hashSwapIntent(i), attemptedSpendUsd: Number(i.usdAmount), intentSalt: i.salt, nowSec: NOW }),
+    BigInt(AGENT).toString(),
+    BigInt(i.recipient).toString(),
+    String(i.validUntil),
+    String(i.deadline),
   ],
 });
 
 const base = (): SwapVerifyContext => ({
   artifact: artifact(),
   gate: { role: "purchaser", maxSpend: 5000 },
+  agentAddress: AGENT,
   registry: { lookup: () => ROOT as `0x${string}` },
   nowSec: NOW,
 });
