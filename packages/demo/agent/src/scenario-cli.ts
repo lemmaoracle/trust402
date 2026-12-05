@@ -65,7 +65,7 @@ const readBalances = async (address: `0x${string}`): Promise<ScenarioBalances> =
 };
 
 const main = async (): Promise<void> => {
-  const banner = figlet.textSync("Trust402", { font: "5 Line Oblique" });
+  const banner = figlet.textSync("Trust402", { font: "ANSI Shadow" });
   console.log(chalk.bold.cyan(banner));
   console.log(chalk.dim("  An agent buys what it was told it may buy — and is stopped when it could not.\n"));
 
