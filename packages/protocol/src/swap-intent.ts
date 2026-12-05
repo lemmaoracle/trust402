@@ -159,6 +159,26 @@ export const hashSwapIntentFields = (
     encodeSwapIntent({ ...normalizeSwapIntent(input), salt: "0" }),
   );
 
+export const swapTradeId = (
+  input: Readonly<
+    Pick<
+      SwapIntentInput,
+      "chainId" | "sellToken" | "buyToken" | "amountInMax" | "recipient"
+    >
+  >,
+): `0x${string}` =>
+  keccak256(
+    toHex(
+      JSON.stringify({
+        chainId: input.chainId,
+        sellToken: assertAddress(input.sellToken),
+        buyToken: assertAddress(input.buyToken),
+        amountInMax: assertUint("amountInMax", input.amountInMax),
+        recipient: assertAddress(input.recipient),
+      }),
+    ),
+  );
+
 /** Normalize, then hash, in one step (for callers holding loose input). */
 export const swapIntentHash = (input: SwapIntentInput): `0x${string}` =>
   hashSwapIntent(normalizeSwapIntent(input));

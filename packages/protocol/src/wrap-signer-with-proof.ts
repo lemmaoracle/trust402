@@ -468,9 +468,11 @@ export const wrapSignerWithProof = (
   /* eslint-enable functional/functional-parameters */
 };
 
-/** Per-day window key (UTC) for the ledger. */
-const dayWindow = (nowSec: number): string =>
+/** Per-day window key (UTC) for the ledger. Shared with the pre-tool gate. */
+export const utcDayWindow = (nowSec: number): string =>
   `day:${new Date(nowSec * 1000).toISOString().slice(0, 10)}`;
+
+const dayWindow = utcDayWindow;
 
 /**
  * In-memory ledger for demos and tests. Not durable; the demo supplies a store
