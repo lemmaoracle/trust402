@@ -31,7 +31,11 @@ import { shortAddr, usd } from "./swap-visuals.js";
 import { displayPhaseBanner, waitForKeypress } from "./tui.js";
 import { displaySwapSummary } from "./summary-swap.js";
 
-const REPO = path.resolve(import.meta.dirname, "..", "..");
+const fail = (message: string): never => {
+  throw new Error(message);
+};
+
+const REPO = path.resolve(import.meta.dirname, "..", "..", "..", "..");
 const CAP_CENTS = 5000;
 const DRY = process.argv.includes("--dry");
 const MODE = DRY ? "dry" : "film";
@@ -88,12 +92,18 @@ const main = async (): Promise<void> => {
     ? undefined
     : ({ commitOutput: parsed.commit, identityProof: parsed.proof, docHash: parsed.docHash, credential: parsed.credential } as IdentityArtifact);
 
+  // A film take must be real. Falling back to the simulated trade would look
+  // like a proof-gated swap on camera while nothing was proven or sent.
+  const requireArtifact = (a: IdentityArtifact | undefined): IdentityArtifact =>
+    a === undefined ? fail(`identity artifact not found at ${artifactPath}`) : a;
+  const liveArtifact = DRY ? artifact : requireArtifact(artifact);
+
   // One trade, real or simulated.
   let latest: SwapProofResult | undefined;
   let quoteOut: string | undefined;
   const trade = async (usdCents: number): Promise<ExecutedSwap> => {
     const amountIn = usdCents >= CAP_CENTS ? WETH_OVER : WETH_SUCCESS;
-    if (DRY || artifact === undefined) {
+    if (DRY || liveArtifact === undefined) {
       const out = (BigInt(usdCents) * 10_000n).toString(); // USDC base units
       const now = Math.floor(Date.now() / 1000);
       const over = usdCents > CAP_CENTS;
@@ -114,18 +124,18 @@ const main = async (): Promise<void> => {
         cfg: { apiKey: process.env.UNISWAP_API_KEY!, chainId: UNICHAIN_SEPOLIA },
         privateKey: (("0x" + process.env.AGENT_PRIVATE_KEY!.replace(/^0x/, "")) as `0x${string}`),
         rpcUrl: process.env.UNICHAIN_SEPOLIA_RPC_URL ?? "https://sepolia.unichain.org",
-        artifact: artifact!,
+        artifact: liveArtifact!,
         gate,
         ledger: ledgerFrom(path.join(REPO, ".swap", "ledger.json")),
         proveIntent: async (intent) => {
-          const p = await proveSwap({ lemmaClient: lemma, artifact: artifact!, gate, intentSalt: intent.salt }, intent);
+          const p = await proveSwap({ lemmaClient: lemma, artifact: liveArtifact!, gate, intentSalt: intent.salt }, intent);
           latest = p;
           quoteOut = (BigInt(intent.usdAmount) * 10_000n).toString();
           return { intentHash: p.intentHash };
         },
         verify: (intent, intentHash) =>
           verifySwapGate(
-            { artifact: artifact!, gate, latestProof: () => latest?.proof, registry: { lookup: () => artifact!.commitOutput.root as `0x${string}` } },
+            { artifact: liveArtifact!, gate, latestProof: () => latest?.proof, registry: { lookup: () => liveArtifact!.commitOutput.root as `0x${string}` } },
             intent,
             intentHash,
           ),
@@ -139,7 +149,7 @@ const main = async (): Promise<void> => {
           txHash: run.txHash,
           intentHash: run.intentHash,
           usdAmount: run.intent.usdAmount,
-          quoteOut: `${(Number((BigInt(run.intent.minAmountOut) / 9999n)) / 1e6).toFixed(2)} USDC`,
+          quoteOut: `${(Number(run.intent.minAmountOut) / 1e6).toFixed(2)} USDC`,
           recipient: run.intent.recipient,
           validUntil: run.intent.validUntil,
         }
