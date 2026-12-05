@@ -7,7 +7,13 @@ import eslintConfigPrettier from "eslint-config-prettier";
 
 export default tseslint.config(
   {
-    ignores: ["**/node_modules/**", "**/dist/**", "**/scripts/**", "**/vitest.config.ts"],
+    ignores: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/scripts/**",
+      "**/vitest.config.ts",
+      "packages/demo/normalize/pkg/**/*.d.ts",
+    ],
   },
   // Base TypeScript configuration (excludes test files)
   {
@@ -43,6 +49,11 @@ export default tseslint.config(
       "functional/type-declaration-immutability": "off",
       "functional/no-mixed-types": "off",
     },
+  },
+  // Demo agent configuration — the scripted CLI is intentionally imperative.
+  {
+    files: ["packages/demo/agent/**/*.ts", "packages/demo/agent/**/*.tsx"],
+    rules: functional.configs.off.rules,
   },
   // Test files configuration — disable all functional and type-checked TS rules
   {
