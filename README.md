@@ -308,8 +308,8 @@ separates them from the pre-existing Trust402 body.
 
 RBAC decides what is allowed; a harness decides what is attempted; a signature
 shows who acted. A ZK proof shows, to anyone, that the attempt stayed inside the
-delegated range — without revealing the credential's private limits — and leaves
-an on-chain attestation that the proof was checked before the transaction. In
+delegated range — without revealing the credential's private limits — and can
+leave an on-chain attestation where a verifier is configured. In
 this project the proof is bound to the swap intent (chain, pair, upper-bound
 amount, min out, recipient, expiry, USD amount/limit), so one gate covers
 Permit2 approvals, the swap tx, and the follow-on x402 payment.
