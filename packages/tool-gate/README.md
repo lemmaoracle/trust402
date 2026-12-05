@@ -126,6 +126,21 @@ Claude Code names MCP tools `mcp__<server>__<tool>`.
 }
 ```
 
+`pnpm exec` resolves the binary from this workspace. To run the same hook from
+outside the project, use the package through `npx` instead:
+
+```json
+"command": "TRUST402_TOOL_GATE_CONFIG=$HOME/.config/trust402/tool-gate.mjs npx --yes --package @trust402/tool-gate trust402-tool-gate-claude"
+```
+
+The package is workspace-only at version `0.0.1` today, so the npx form needs a
+published (or locally packed) `@trust402/tool-gate` and its `@trust402/protocol`
+dependency; inside this repo, `pnpm exec` is the supported path. Keep the
+config's own imports resolvable from the config file: install the packages in a
+directory above it, or import them by absolute `file://` URL. The config path
+passed in the environment is absolute, so the hook's working directory does not
+matter.
+
 The hook reads the event JSON from stdin and prints the documented
 `hookSpecificOutput.permissionDecision: "deny"` JSON only when the gate refuses.
 An approval prints nothing, so the normal permission prompt still applies.

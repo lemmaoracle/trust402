@@ -59,6 +59,24 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
   `USD_MISMATCH`。回路が保証するのは「申告額が上限以下」まで。
 - **Q&A の表現**：「回路は申告額の上限充足を判定し、換算の正しさはゲートの照合が担保する」。
 
+### B5. フック層は意味の層の点検口で、強制力の土台は署名ゲート
+- `PreToolUse`（Claude Code）と `tool.execute.before`（OpenCode）は、ツール実行前に
+  args から取引を読み、quote で USD を固定して `swap-intent-v1` を prove / verify し、
+  承認台帳へ intent hash と nonce を記録する。拒否ならツールは実行されない。
+- ただしフックは暗号学的な強制点ではない。harness がフックを呼ばない構成、matcher から
+  外れたツール名、エージェントがフック設定を変えられる環境では効かない。強制力の土台は、
+  鍵の内側にある署名ゲート（`wrapSignerWithProof` の proof・recipient・`confirmUsd`）
+  に置く。
+- 鍵はゲート入りツールの内側にだけ置き、フックには置かない。フックの設定と承認台帳は
+  trusted policy inputs なので、エージェントが書けるプロジェクト内に置かない
+  （例：`~/.config/trust402` と `~/.local/state/trust402`）。
+- ファイル台帳はディレクトリ `0700`・ファイル `0600` だが、同一ユーザーでファイル
+  システムを自由に触れるエージェントには境界にならない。別ユーザー／プロセスの分離が
+  必要。台帳の read-modify-write もプロセス間ロックが無いので、同時実行するなら
+  1エージェント1ゲートか DB に置き換える。
+- フックが見るのは実行前のツール引数まで。quote の再取得と USD の最終確認は署名ゲートの
+  `confirmUsd` が担う。
+
 ---
 
 ## C. 発行と信頼
@@ -87,6 +105,7 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
 - B4 quote からの USD 再計算（`confirmUsd`）
 - C1 登録済み commitment の pin（`registeredCommitment`）
 - A3 intent ハッシュの salt
+- フック層（Claude Code `PreToolUse` / OpenCode `tool.execute.before`）とファイル承認台帳
 
 demo 側で配線する（本 PR の範囲外・次の一手）：
 - B2 identity 証明の有効性を demo の verify に併用
@@ -96,4 +115,6 @@ demo 側で配線する（本 PR の範囲外・次の一手）：
 提出文・README で線を引く：
 - A1/C3 prove は Lemma API 経由（ローカル証明は今後）
 - B1 ゲートと鍵が同一プロセス（分離は今後）
+- B5 フックは意味の層の点検口。強制力の土台は署名ゲートで、設定と承認台帳は
+  エージェントが書けない場所に置く
 - A2 のリンク可能性、A4 上限の公開範囲、C2 デモ用 ceremony

@@ -26,7 +26,7 @@ monthly ceiling — even after the user says "yes".
 ## Tech stack
 - Circom 2.1 + Groth16 / BN254 (Lemma SDK for proving and on-chain attestation)
 - TypeScript monorepo (pnpm): `@trust402/roles`, `@trust402/identity`,
-  `@trust402/protocol`, `@trust402/demo`
+  `@trust402/protocol`, `@trust402/tool-gate`, `@trust402/demo`
 - Uniswap Trading API (Unichain Sepolia, CLASSIC routes V2/V3/V4)
 - x402 (EIP-3009 USDC) for the store payment, with a guarded pay-fetch
 - viem for signing and RPC
@@ -38,6 +38,25 @@ delegated range, without revealing the private credential limits, and leaves an
 on-chain attestation that the proof was verified before the transaction. The
 proof is bound to the swap intent, so one gate covers every signature in the
 flow.
+
+## Pre-tool hooks (Claude Code and OpenCode)
+
+The same gate also runs **before** a swap tool executes. A Claude Code
+`PreToolUse` hook and an OpenCode `tool.execute.before` plugin both call
+`evaluateSwapToolCall({ tool, args })` in `@trust402/protocol`:
+
+```
+tool args → stated trade → Uniswap quote (USD fixed) → swap intent
+  → swap-intent-v1 proof → verification → approval ledger
+```
+
+On refusal the tool never runs: Claude Code receives
+`permissionDecision: "deny"` (or exit 2), and OpenCode rejects the call. On
+approval the hook records the exact intent hash and nonce; the tool's signer
+gate finds that approval, re-checks the proof, recipient, and quote-time USD,
+and only then signs. The hook is the meaning-layer checkpoint — the wallet key
+stays inside the gated tool, never in the hook — and the signature gate remains
+the enforcement foundation. Both layers use **Unichain Sepolia** (chain ID 1301).
 
 ## Continuity
 The x402 trust layer existed before the event. The new work is the Uniswap gate:
