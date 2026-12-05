@@ -125,7 +125,7 @@ export const fileRegistry = (
   };
 };
 
-// ── Proof (swap-intent-v1) ─────────────────────────────────────────────
+// ── Proof (swap-intent-v4) ─────────────────────────────────────────────
 
 export type SwapProofResult = Readonly<{
   intent: SwapIntent;
@@ -139,6 +139,8 @@ export type SwapProofOptions = Readonly<{
   gate: PaymentGate;
   /** Random per-intent salt given to the circuit. */
   intentSalt: string;
+  /** The wallet the recipient must equal (public circuit input). */
+  agentAddress: string;
 }>;
 
 /**
@@ -161,7 +163,11 @@ export const proveSwap = (
       intentHash: hashOfIntent(intent),
       attemptedSpendUsd: Number(intent.usdAmount),
       intentSalt: options.intentSalt,
+      recipient: intent.recipient,
+      validUntil: intent.validUntil,
+      deadline: intent.deadline,
     },
+    options.agentAddress,
     nowSec,
   );
   return proveSwapIntent(options.lemmaClient, witness).then((proof) => ({
@@ -174,7 +180,7 @@ export const proveSwap = (
 const hashOfIntent = (intent: SwapIntent): `0x${string}` =>
   hashSwapIntent(intent);
 
-/** The public inputs of a swap-intent-v1 proof, in circuit order. */
+/** The public inputs of a swap-intent-v4 proof, in circuit order. */
 export type SwapProofPublicInputs = Readonly<{
   requiredRoleHash: string;
   maxSpend: string;
@@ -183,6 +189,10 @@ export type SwapProofPublicInputs = Readonly<{
   credentialCommitmentPublic: string;
   intentHash: string;
   intentBinding: string;
+  agentAddress: string;
+  recipient: string;
+  validUntil: string;
+  deadline: string;
 }>;
 
 const PUBLIC_ORDER = [
@@ -193,7 +203,13 @@ const PUBLIC_ORDER = [
   "credentialCommitmentPublic",
   "intentHash",
   "intentBinding",
+  "agentAddress",
+  "recipient",
+  "validUntil",
+  "deadline",
 ] as const;
+
+const addressField = (address: string): string => BigInt(address).toString();
 
 /** Map a proof's ordered public inputs to named fields. */
 export const publicInputsOf = (
@@ -221,25 +237,50 @@ export const verifySwapProofPublic = (
     artifact: IdentityArtifact;
     gate: PaymentGate;
     registry: CommitmentRegistry;
+    /** The agent wallet the proof's recipient is required to equal. */
+    agentAddress: string;
     nowSec?: number;
+    /** Reject a proof whose public timestamp is outside this window. */
+    maxClockSkewSeconds?: number;
   }>,
   intent: SwapIntent,
   intentHash: `0x${string}`,
   proof: ProveOutput,
 ): SwapGateVerifyResult => {
   const inputs = publicInputsOf(proof);
+  const proofNow = Number(inputs.nowSec);
+  const now = options.nowSec ?? nowSeconds();
+  const maxSkew = options.maxClockSkewSeconds ?? 120;
   const expectedBinding = swapIntentBinding({
     intentHash,
     attemptedSpendUsd: Number(intent.usdAmount),
     intentSalt: intent.salt,
-    nowSec: Number(inputs.nowSec),
+    nowSec: proofNow,
   });
 
+  if (!Number.isFinite(proofNow) || Math.abs(proofNow - now) > maxSkew) {
+    return { ok: false, reason: "proof timestamp is stale" };
+  }
   if (inputs.intentHash !== (BigInt(hashOfIntent(intent)) % BN254).toString()) {
     return { ok: false, reason: "proof is bound to a different intent" };
   }
   if (inputs.intentBinding !== expectedBinding) {
     return { ok: false, reason: "intent binding mismatch" };
+  }
+  if (inputs.maxSpend !== String(options.gate.maxSpend)) {
+    return { ok: false, reason: "USD ceiling mismatch" };
+  }
+  if (
+    inputs.agentAddress !== addressField(options.agentAddress) ||
+    inputs.recipient !== addressField(intent.recipient)
+  ) {
+    return { ok: false, reason: "recipient is not the agent wallet" };
+  }
+  if (
+    inputs.validUntil !== String(intent.validUntil) ||
+    inputs.deadline !== String(intent.deadline)
+  ) {
+    return { ok: false, reason: "intent validity mismatch" };
   }
   if (inputs.credentialCommitmentPublic !== options.artifact.commitOutput.root) {
     return { ok: false, reason: "credential commitment mismatch" };
@@ -285,6 +326,7 @@ export const utcDay = (nowSec: number): string =>
 export type SwapVerifyContext = Readonly<{
   artifact: IdentityArtifact;
   gate: PaymentGate;
+  agentAddress: string;
   registry: CommitmentRegistry;
   /** One-time-use store: true if this intent was already signed. */
   isUsed?: (intentHash: `0x${string}`) => boolean;
@@ -334,6 +376,7 @@ export const verifySwapGate = (
           {
             artifact: ctx.artifact,
             gate: ctx.gate,
+            agentAddress: ctx.agentAddress,
             registry: ctx.registry,
             nowSec,
           },

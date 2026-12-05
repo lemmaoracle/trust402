@@ -94,6 +94,7 @@ const main = async (): Promise<void> => {
           {
             artifact,
             gate,
+            agentAddress: account.address,
             registry: { lookup: () => artifact.commitOutput.root },
           },
           intent,

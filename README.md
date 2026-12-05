@@ -12,7 +12,7 @@ Two deployments share this layer: the payment demo runs on Base Sepolia, and the
 **Proof-Before-Swap** demo (this event) runs on **Unichain Sepolia** — the Trading
 API routes WETH→USDC there, whereas Base Sepolia returns no route.
 
-The result: agents can autonomously pay (and trade) within cryptographically enforced constraints. No valid proof, no payment. Every transaction is backed by an on-chain attestation, currently deployed on Base Sepolia with mainnet deployment ready.
+The result: agents can autonomously pay (and trade) within cryptographically enforced constraints. No valid proof, no payment. Proof artifacts and their attestations are handled separately from the local Groth16 check.
 
 ## Packages
 
@@ -128,7 +128,7 @@ Before returning any signature, the gate:
 1. resolves the **swap intent** for the request and checks it is the proven one
    (normalized keccak hash match), not expired, recipient is the agent's own
    wallet, and `usdAmount <= usdLimit`;
-2. verifies the `swap-intent-v1` proof bound to that intent hash.
+2. verifies the `swap-intent-v4` proof bound to that intent hash.
 
 Anything else (mismatch, expiry, wrong recipient, over limit, failed proof, or
 no intent) fails closed: no signature is produced.
@@ -146,18 +146,26 @@ shapes, so binding to the intent hash is the one gate that works for both.
 |---|---|---|
 | `agent-identity-v1` | `@trust402/identity` | Proves credential validity (not expired, not revoked) |
 | `role-spend-limit-v1` | `@trust402/roles` | Proves agent role + spend limit satisfy payment gate |
-| `swap-intent-v1` | `@trust402/roles` | Proves role + USD ceiling and binds the proof to a public swap intent hash |
+| `swap-intent-v4` | `@trust402/roles` | Proves role + USD ceiling + recipient/expiry, bound to a public swap intent hash |
 
 All use Groth16 with BN254. Poseidon hash inside the circuit; SHA-256 with top-nibble masking outside.
 
-`swap-intent-v1` (`packages/roles/circuits/src/swap-intent.circom`) takes the
+`swap-intent-v4` (`packages/roles/circuits/src/swap-intent.circom`) takes the
 swap intent hash as a **public input** and binds it to a private
 `attemptedSpend` (the quote-time USD amount) via
 `Poseidon4(intentHash, attemptedSpend, intentSalt, nowSec) === intentBinding`.
 Because `intentHash` is public and passed through unchanged, a verifier can
 reject a proof presented with a different intent hash than the one it proved —
-a proof for one trade cannot be reused for another. Build it with
-`pnpm --filter circuits build:swap-intent` after `pnpm --filter circuits build`.
+a proof for one trade cannot be reused for another. v3 also constrains
+`recipient === agentAddress` and `validUntil`/`deadline >= nowSec`. Build it
+from `packages/roles/circuits` with `pnpm build:swap-intent` after
+`pnpm build` (the role-spend-limit build creates the shared ptau).
+
+The current v4 metadata is registered on Lemma with IPFS artifacts and the
+Unichain Sepolia verifier `0x84Cb8b8ae4f76389a2A806aB3fDC30F74Ae0fa34`
+(deployment tx `0xdfb086362ca30a74d9a0da17b3b77ad61553095cc6d486d9f62b621f0f9c1901`).
+The demo verifies the proof's public binding locally, and the signer gate
+remains the enforcement boundary.
 
 The gate also supports, when the caller supplies them: a quote-side USD
 re-check (`confirmUsd`), a one-time-use guard plus a cumulative ledger
@@ -211,8 +219,9 @@ explicitly out of scope. In short:
   private.
 - **Proofs for the same agent share one credential commitment**, so they are
   linkable from attestations.
-- **The `swap-intent-v1` trusted setup is a single-contributor demo setup**, not
-  a production ceremony.
+- **The `swap-intent-v4` trusted setup is a single-contributor demo setup**, not
+  a production ceremony. `@lemmaoracle/cauldron` can run the setup in a TEE;
+  that migration is future work and has not been executed here.
 
 ### Demo: proof-gated swap (`packages/demo/agent/src/swap`)
 
@@ -280,7 +289,7 @@ generation fails before any signature. Tune pacing via
 `packages/demo/agent/src/pacing.ts` (`DEMO_PACE` scales all waits).
 
 `run-swap` runs a single swap live: `/check_approval` → `/quote` → intent →
-local `swap-intent-v1` proof → approval ledger → signer gate → sign → `/swap` →
+local `swap-intent-v4` proof → approval ledger → signer gate → sign → `/swap` →
 send. A trade over the mandate reaches the local prover and fails the circuit
 constraint (`PROOF_FAILED`), so no approval is recorded and the signer refuses.
 
@@ -290,7 +299,7 @@ This repository already contained the x402 trust layer (`@trust402/roles`,
 `@trust402/identity`, `@trust402/protocol`, `@trust402/demo`). The work done for
 ETHGlobal Agentic Markets — Continuity Track is the **Uniswap gate added on top**:
 the `swap-intent` code (`packages/protocol/src/swap-intent*.ts`,
-`wrap-signer-with-proof.ts`), the `swap-intent-v1` circuit
+`wrap-signer-with-proof.ts`), the `swap-intent-v4` circuit
 (`packages/roles/circuits/src/swap-intent.circom`, `packages/roles/src/swap-intent.ts`),
 and the demo swap wiring (`packages/demo/agent/src/swap`, `scenario.ts`). These
 land in the commits from "add swap intent and proof-gated signer" onward; `git log`
@@ -300,8 +309,8 @@ separates them from the pre-existing Trust402 body.
 
 RBAC decides what is allowed; a harness decides what is attempted; a signature
 shows who acted. A ZK proof shows, to anyone, that the attempt stayed inside the
-delegated range — without revealing the credential's private limits — and leaves
-an on-chain attestation that the proof was checked before the transaction. In
+delegated range — without revealing the credential's private limits — and can
+leave an on-chain attestation where a verifier is configured. In
 this project the proof is bound to the swap intent (chain, pair, upper-bound
 amount, min out, recipient, expiry, USD amount/limit), so one gate covers
 Permit2 approvals, the swap tx, and the follow-on x402 payment.

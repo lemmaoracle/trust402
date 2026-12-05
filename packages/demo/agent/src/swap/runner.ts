@@ -1,7 +1,7 @@
 /**
  * Proof-gated swap for the demo agent.
  *
- * Order: /check_approval → /quote → intent from quote → prove swap-intent-v1 →
+ * Order: /check_approval → /quote → intent from quote → prove swap-intent-v4 →
  * gate → sign + /swap → send on our RPC → poll. The agent never signs directly:
  * every signature (Permit2 approval, swap tx) goes through the gate-wrapped
  * signer, which refuses anything that does not match the proven intent.

@@ -97,6 +97,7 @@ export const dryRunIntake = async (input: Readonly<{
   const ctx: SwapVerifyContext = {
     artifact: toyArtifact(),
     gate: { role: "purchaser", maxSpend: input.ceilingCents ?? 5000 },
+    agentAddress: account.address,
     registry: { lookup: () => ROOT as `0x${string}` },
     nowSec,
   };
@@ -117,6 +118,10 @@ export const dryRunIntake = async (input: Readonly<{
         intentSalt: intent.salt,
         nowSec,
       }),
+      BigInt(account.address).toString(),
+      BigInt(intent.recipient).toString(),
+      String(intent.validUntil),
+      String(intent.deadline),
     ],
   };
 
