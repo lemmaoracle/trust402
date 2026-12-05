@@ -67,8 +67,11 @@ export const renderStop = (stop: ScenarioStop): string =>
 
 /** Phase 7's line, chosen from the gate code. */
 export const refusalMessage = (code: string): string =>
-  code === "CUMULATIVE_LIMIT_EXCEEDED" || code === "USD_LIMIT_EXCEEDED" || code === "USD_MISMATCH"
-    ? "That's above this month's $50 limit, so I won't proceed. Raise the limit, or order just one?"
+  code === "CUMULATIVE_LIMIT_EXCEEDED" ||
+  code === "USD_LIMIT_EXCEEDED" ||
+  code === "USD_MISMATCH" ||
+  code === "UNSATISFIABLE_WITNESS"
+    ? "No valid proof can be formed for this trade — it is above this month's $50 delegated limit. I can't sign it. Raise the limit, or order just one?"
     : code === "INTENT_REPLAYED"
       ? "That trade was already signed once, so I won't repeat it."
       : "The proof didn't hold, so I won't sign. Want to review the trade?";

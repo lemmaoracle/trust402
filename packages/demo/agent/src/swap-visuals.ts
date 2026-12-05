@@ -130,17 +130,41 @@ export const refusalCard = (
   capCents: number,
   code: string,
 ): void => {
-  heading("PROOF REJECTED — NOTHING SIGNED");
+  heading("NO VALID PROOF — NOTHING SIGNED");
   console.log(
-    chalk.bold.red(`│  ${usd(attemptedCents)} > ${usd(capCents)} monthly cap`) +
-      chalk.dim(`  — ${code}`),
+    chalk.bold.red(`│  ${usd(attemptedCents)} > ${usd(capCents)} delegated cap`),
+  );
+  console.log(
+    chalk.white("│  No witness satisfies the circuit — proof cannot be formed."),
   );
   console.log(chalk.white(`│  Signatures: 0 — nothing was signed.`));
+  console.log(chalk.dim(`│  ${code}`));
   console.log(chalk.dim(`└${"─".repeat(62)}┘`));
 };
 
 /** Typewriter wrapper that honours the pace. */
 export const say = (text: string, mode: PaceMode): Promise<void> =>
   typewriter(text, { delay: typeDelay(mode) });
+
+/** Blink a terminal cursor while the agent is thinking, then clear the line. */
+export const agentThinking = async (): Promise<void> => {
+  const cycles = Math.max(
+    1,
+    Math.ceil(PACING.thinkingMs / (PACING.cursorBlinkMs * 2)),
+  );
+
+  process.stdout.write("  ");
+  await Array.from({ length: cycles }).reduce<Promise<void>>(
+    (previous) =>
+      previous.then(async () => {
+        process.stdout.write(chalk.dim("▌"));
+        await sleep(PACING.cursorBlinkMs);
+        process.stdout.write("\r\x1b[2K  ");
+        await sleep(PACING.cursorBlinkMs);
+      }),
+    Promise.resolve(),
+  );
+  process.stdout.write("\r\x1b[2K");
+};
 
 export { RULE };

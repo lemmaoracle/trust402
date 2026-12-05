@@ -53,4 +53,42 @@ describe("runGatedSwap ceiling guard", () => {
     });
     expect(proveIntent).not.toHaveBeenCalled();
   });
+
+  it("reaches the prover when the demo opts into an over-limit attempt", async () => {
+    const proveIntent = vi.fn(() =>
+      Promise.reject(new Error("Assert Failed: attemptedSpend <= maxSpend")),
+    );
+    const fakeFetch = (() =>
+      Promise.resolve(
+        new Response(JSON.stringify(quoteBody("62000000")), { status: 200 }),
+      )) as unknown as typeof fetch;
+
+    const run = await runGatedSwap(
+      {
+        cfg: { apiKey: "k", chainId: 1301, fetch: fakeFetch },
+        privateKey:
+          "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
+        rpcUrl: "http://127.0.0.1:1",
+        artifact: { commitOutput: {} } as IdentityArtifact,
+        gate: { role: "purchaser", maxSpend: 5000 },
+        ledger: {
+          spent: () => Promise.resolve(0),
+          record: () => Promise.resolve(),
+        },
+        proveIntent,
+        verify: () => ({ ok: true }),
+        quoteOutputFor: () => undefined,
+        attemptOverLimitProof: true,
+        now: () => NOW * 1000,
+      },
+      { sellToken: WETH, buyToken: USDC, amountIn: "1", slippage: 0.5 },
+    );
+
+    expect(proveIntent).toHaveBeenCalledOnce();
+    expect(run).toMatchObject({
+      ok: false,
+      stage: "gate",
+      reason: "proof failed: Assert Failed: attemptedSpend <= maxSpend",
+    });
+  });
 });

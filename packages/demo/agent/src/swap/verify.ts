@@ -142,8 +142,8 @@ export type SwapProofOptions = Readonly<{
 }>;
 
 /**
- * Generate the swap-intent proof for a trade. Uses the current Lemma API path
- * (prove on the service); local proving is out of scope for the demo.
+ * Generate the swap-intent proof for a trade. Circuit metadata and artifacts
+ * come from Lemma/IPFS, then snarkjs runs Groth16 locally in this process.
  */
 export const proveSwap = (
   options: SwapProofOptions,

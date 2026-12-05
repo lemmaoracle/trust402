@@ -13,6 +13,7 @@ import chalk from "chalk";
 import { displayPhaseBanner, asyncSpinner, typewriter } from "./tui.js";
 import { PACING, type PaceMode, ms, sleep } from "./pacing.js";
 import {
+  agentThinking,
   delegationContract,
   gateVerdict,
   quoteCard,
@@ -43,7 +44,7 @@ export type ScenarioDeps = Readonly<{
   balances: () => Promise<ScenarioBalances>;
   /** Run a trade for `usdCents` of USDC; returns what happened. */
   trade: (usdCents: number) => Promise<ExecutedSwap>;
-  /** TUI Enter gate; the caller supplies a no-op for dry rehearsal. */
+  /** TUI Enter gate; dry rehearsal uses the same phase boundaries. */
   hold: (prompt: string) => Promise<void>;
   /** TUI consent gate; the caller supplies auto-yes for dry rehearsal. */
   confirm: (prompt: string) => Promise<boolean>;
@@ -97,9 +98,13 @@ const runSuccess = async (
 
   // Phase 3 — the agent notices.
   displayPhaseBanner("Phase 3: <AGENT> Noticed a Shortage", "cyan");
+  await agentThinking();
   await say("  I checked the household stock.", mode);
   stockLine("Detergent", 2, 6, "runs out in ~3 days");
-  console.log(chalk.white(`\n  "Detergent is down to 2 loads — about 3 days. Buy more?"`));
+  await say(
+    chalk.white('\n  "Detergent is down to 2 loads — about 3 days. Buy more?"'),
+    mode,
+  );
   await p.hold("Continue");
 
   // Phase 4 — the user answers for real.
@@ -119,6 +124,7 @@ const runSuccess = async (
     },
   );
   agent ? console.log(chalk.dim("  Read: swap-integration · decision_origin=autonomous")) : undefined;
+  await agentThinking();
   await say("  Converting treasury WETH to USDC, then paying the restock store.", mode);
   await p.hold("Continue");
 
@@ -184,19 +190,25 @@ const runRefusal = async (
 
   // Only after the real consent does the over-cap basket reach the gate.
   const trade = await deps.trade(attemptedCents);
-  displayPhaseBanner("Phase 7: REFUSED — Nothing Signed", "red");
+  displayPhaseBanner("Phase 7: PROOF CANNOT BE FORMED — Nothing Signed", "red");
   await sleep(ms(Math.round(PACING.gateBeatMs / 2), mode));
   refusalCard(attemptedCents, capCents, trade.reason ?? "USD_LIMIT_EXCEEDED");
   console.log(
     chalk.dim(
-      `\n  (user said yes · agent still did not sign · ${trade.ok ? "unexpected" : "proof won"})`,
+      `\n  (user said yes · ${trade.ok ? "unexpected" : "no valid proof can exist"} · nothing was signed)`,
     ),
   );
   await p.hold("Continue");
   const closing = wrapWords(refusalMessage(trade.reason ?? "USD_LIMIT_EXCEEDED"), 66, "");
   const quoted = closing.map((line, i) => (i === 0 ? `  Agent: "${line}` : `          ${line}`));
   const last = quoted.length - 1;
-  console.log(chalk.white(`\n${quoted.map((line, i) => (i === last ? `${line}"` : line)).join("\n")}`));
+  await agentThinking();
+  await say(
+    chalk.white(
+      `\n${quoted.map((line, i) => (i === last ? `${line}"` : line)).join("\n")}`,
+    ),
+    mode,
+  );
   await p.hold("Continue to summary");
   return { attempted: true, trade };
 };

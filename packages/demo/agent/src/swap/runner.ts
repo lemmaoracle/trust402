@@ -65,6 +65,11 @@ export type SwapRunnerDeps = Readonly<{
   ) => SwapGateVerifyResult | Promise<SwapGateVerifyResult>;
   /** USD re-check hook value: latest quote output under that intent. */
   quoteOutputFor: (intent: SwapIntent) => string | undefined;
+  /**
+   * Demo-only: let an over-limit intent reach the prover so the circuit can
+   * reject it. Normal callers keep the cheap pre-check and never prove it.
+   */
+  attemptOverLimitProof?: boolean;
   now?: () => number;
 }>;
 
@@ -200,9 +205,12 @@ export const runGatedSwap = async (
     q,
   );
 
-  // Refuse before proving when the quote already exceeds the mandate: a clean
-  // USD_LIMIT_EXCEEDED (Phase 7) rather than a circuit assertion failure.
-  if (BigInt(intent.usdAmount) > BigInt(intent.usdLimit)) {
+  // Normal callers refuse before proving when the quote exceeds the mandate.
+  // The filmed scenario opts into the real circuit failure instead.
+  if (
+    !deps.attemptOverLimitProof &&
+    BigInt(intent.usdAmount) > BigInt(intent.usdLimit)
+  ) {
     return { ok: false, stage: "gate", reason: "USD_LIMIT_EXCEEDED" };
   }
 
