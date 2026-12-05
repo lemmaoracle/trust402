@@ -152,7 +152,7 @@ const runSuccess = async (
   );
   trade.ok
     ? await tickThrough(
-        ["Proof bound to this intent (swap-intent-v3)", "Signature made by the gated signer", "Swap sent on Unichain Sepolia"],
+        ["Proof bound to this intent (swap-intent-v4)", "Signature made by the gated signer", "Swap sent on Unichain Sepolia"],
         mode,
       )
     : await tickThrough(["Did not proceed"], mode);

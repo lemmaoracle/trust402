@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Register swap-intent-v3 on the Lemma oracle so `proveSwapIntent` works.
+ * Register swap-intent-v4 on the Lemma oracle so `proveSwapIntent` works.
  *
  * Mirrors register-circuit.ts: upload the wasm/zkey to IPFS (Pinata), then
  * register the circuit metadata with the on-chain Groth16 verifier. The demo
@@ -36,9 +36,9 @@ if (fs.existsSync(envrcPath)) {
 const LEMMA_API_KEY = process.env.LEMMA_API_KEY;
 const PINATA_API_KEY = process.env.PINATA_API_KEY;
 const PINATA_SECRET_API_KEY = process.env.PINATA_SECRET_API_KEY;
-const WASM_URL = process.env.SWAP_INTENT_V3_WASM_URL;
-const ZKEY_URL = process.env.SWAP_INTENT_V3_ZKEY_URL;
-const VERIFIER = process.env.SWAP_INTENT_V3_VERIFIER_ADDRESS;
+const WASM_URL = process.env.SWAP_INTENT_V4_WASM_URL;
+const ZKEY_URL = process.env.SWAP_INTENT_V4_ZKEY_URL;
+const VERIFIER = process.env.SWAP_INTENT_V4_VERIFIER_ADDRESS;
 const CHAIN_ID = Number(process.env.CHAIN_ID ?? 1301);
 const pinnedUrls =
   WASM_URL !== undefined && WASM_URL.length > 0 &&
@@ -64,21 +64,21 @@ const main = async (): Promise<void> => {
   ) {
     return Promise.reject(
       new Error(
-        "Missing LEMMA_API_KEY, or PINATA keys / SWAP_INTENT_V3_*_URL",
+        "Missing LEMMA_API_KEY, or PINATA keys / SWAP_INTENT_V4_*_URL",
       ),
     );
   }
-  const wasm = path.join(PKG_ROOT, "circuits/build/swap-intent-v3_js/swap-intent-v3.wasm");
-  const zkey = path.join(PKG_ROOT, "circuits/build/swap-intent-v3_final.zkey");
+  const wasm = path.join(PKG_ROOT, "circuits/build/swap-intent-v4_js/swap-intent-v4.wasm");
+  const zkey = path.join(PKG_ROOT, "circuits/build/swap-intent-v4_final.zkey");
   const [wasmUrl, zkeyUrl] = pinnedUrls
     ? [WASM_URL!, ZKEY_URL!]
     : await Promise.all([
-        upload(wasm, "swap-intent-v3.wasm"),
-        upload(zkey, "swap-intent-v3_final.zkey"),
+        upload(wasm, "swap-intent-v4.wasm"),
+        upload(zkey, "swap-intent-v4_final.zkey"),
       ]);
   const client: LemmaClient = create({ apiBase: "https://workers.lemma.workers.dev", apiKey: LEMMA_API_KEY! });
   const meta: CircuitMeta = {
-    circuitId: "swap-intent-v3",
+    circuitId: "swap-intent-v4",
     schema: "passthrough-v1",
     description: "Role + spend ceiling + recipient/expiry, bound to a public swap intent hash.",
     inputs: [

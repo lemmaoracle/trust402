@@ -59,7 +59,7 @@ export default createSwapToolGate({
     };
   },
 
-  // 2) Prove and verify with the existing swap-intent-v3 wiring.
+  // 2) Prove and verify with the existing swap-intent-v4 wiring.
   //    The returned proof is stored in the approval for the signer to verify.
   prove: (intent, intentHash) => myProveSwap(intent, intentHash),
   verify: (intent, intentHash, proof) => myVerifySwap(intent, intentHash, proof),

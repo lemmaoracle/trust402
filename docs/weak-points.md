@@ -41,7 +41,7 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
   に依存し、TEE・リモート署名者・HSM への分離は未実装」。
 
 ### B2. credential lifecycle は swap circuit の外
-- `swap-intent-v3` は intent の recipient / validUntil / deadline を証明するが、
+- `swap-intent-v4` は intent の recipient / validUntil / deadline を証明するが、
   credential 自体の失効・有効期限は回路入力に無い。
 - **配線済み**：署名ゲートの `verify` が `agent-identity-v1` の lifecycle
   （未失効・期限内）を併せて確認する。身元の有効性は swap 証明とは別の証明が担う。
@@ -61,7 +61,7 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
 
 ### B5. フック層は proof checkpoint、強制力の土台は署名ゲート
 - `PreToolUse`（Claude Code）と `tool.execute.before`（OpenCode）は、ツール実行前に
-  args から取引を読み、quote で USD を固定して `swap-intent-v3` を prove / verify し、
+  args から取引を読み、quote で USD を固定して `swap-intent-v4` を prove / verify し、
   intent・proof・nonce を承認台帳へ記録する。拒否ならツールは実行されない。
 - フックは USD・期限・recipient・累積予算を事前判定しない。proof が作れるかで
   allow / deny を決め、上限超過は circuit assertion で `PROOF_FAILED` になる。状態を持つ累積予算、replay、recipient、expiry は署名ゲートが強制する。
@@ -90,14 +90,14 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
 - **残る線**：pin する値の出所（レジストリ）は demo が供給する。上流の発行者署名
   検証まではスコープ外と明記。
 
-### C2. `swap-intent-v3` の trusted setup と verifier
+### C2. `swap-intent-v4` の trusted setup と verifier
 - **提出文で線を引く**：「デモ用の setup ceremony（単独 contribute）。
   本番は複数参加の ceremony と別の vkey を使用」。
 - **将来**：`@lemmaoracle/cauldron` を使えば TEE 上で setup を実行できる。
   今回は未実施で、現在の vkey は demo 用のまま。
-- **現状**：v3 は Lemma に IPFS artifact 付きで登録済み。オンチェーン verifier は
-  デプロイ用 wallet の gas 不足のため未登録で、demo は proof の public binding を
-  ローカル確認する。verifier デプロイ後に再登録が必要。
+- **現状**：v4 は Lemma に IPFS artifact 付きで登録済み。Unichain Sepolia の
+  verifier は `0x84Cb8b8ae4f76389a2A806aB3fDC30F74Ae0fa34` にデプロイ済み。
+  demo は proof の public binding もローカル確認する。
 
 ### C3. 実行時の Lemma / IPFS 依存（A1 と同根）
 - **提出文で線を引く / 将来課題**：circuit metadata は Lemma API、wasm/zkey は
