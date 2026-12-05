@@ -48,7 +48,7 @@ const formatWitness = (gate: PaymentGate, commitOutput: unknown): string =>
 
 const main = async (): Promise<void> => {
   // ── Phase 0: Resource startup note ──────────────────────────────
-  const banner = figlet.textSync("Trust402", { font: "5 Line Oblique" });
+  const banner = figlet.textSync("Trust402", { font: "ANSI Shadow" });
   console.log(chalk.bold.cyan(banner));
   console.log(chalk.dim("  AI agent demo — zk-proven payments for verified data via x402\n"));
 
