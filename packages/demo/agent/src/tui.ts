@@ -62,6 +62,28 @@ export const waitForKeypress = async (prompt = "Press any key to continue"): Pro
   });
 };
 
+/** Parse a consent answer; only an explicit yes is affirmative. */
+export const parseYesNo = (answer: string): boolean => {
+  const normalized = answer.trim().toLowerCase();
+  return normalized === "y" || normalized === "yes";
+};
+
+export const askYesNo = async (prompt: string): Promise<boolean> => {
+  installSigintHandler();
+
+  const { createInterface } = await import("node:readline");
+  const rl = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+
+  const answer = await new Promise<string>((resolve) => {
+    rl.question(chalk.dim(`\n  ${prompt} [y/N] `), resolve);
+  });
+  rl.close();
+  return parseYesNo(answer);
+};
+
 // ── typewriter ────────────────────────────────────────────────────────
 
 const sleep = (ms: number): Promise<void> =>
