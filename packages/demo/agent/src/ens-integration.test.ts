@@ -61,6 +61,11 @@ describe("ENS integration: env → resolve → credential", () => {
     });
 
     expect(result.valid).toBe(true);
+    if (!result.valid) {
+      throw new Error(
+        `Expected a valid credential, got: ${JSON.stringify(result.errors)}`,
+      );
+    }
     expect(result.credential.identity.subjectId).toBe("agent.trust402.eth");
     expect(result.credential.provenance.issuerId).toBe("issuer.trust402.eth");
   });

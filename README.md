@@ -79,17 +79,19 @@ The agent walks through 8 phases:
 ## Development
 
 ```bash
-pnpm build          # Build all packages
 pnpm test           # Run all tests
 pnpm type-check     # TypeScript strict check
 pnpm lint           # ESLint
 pnpm lint:fix       # ESLint --fix
 ```
 
-### Individual packages
+Build packages individually. `@trust402/demo` and `@trust402/demo-circuit` write
+to the same circuit output directory, so do not run those builds concurrently.
 
 ```bash
 pnpm --filter @trust402/roles build
+pnpm --filter @trust402/protocol build
+pnpm --filter @trust402/demo build
 pnpm --filter @trust402/protocol test
 ```
 

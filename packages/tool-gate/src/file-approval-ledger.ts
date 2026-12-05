@@ -24,13 +24,13 @@ type FileShape = Readonly<{
 
 export const fileApprovalLedger = (path: string): SwapToolApprovalLedger => {
   /* eslint-disable-next-line functional/functional-parameters -- zero-arg closure over the file path */
-  const read = (): Record<string, SwapToolApproval> =>
+  const read = (): Readonly<Record<string, SwapToolApproval>> =>
     existsSync(path)
       ? (JSON.parse(readFileSync(path, "utf8")) as FileShape).approvals ?? {}
       : {};
 
   /* eslint-disable functional/no-expression-statements -- fs boundary */
-  const write = (approvals: Record<string, SwapToolApproval>): void => {
+  const write = (approvals: Readonly<Record<string, SwapToolApproval>>): void => {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     const temp = `${path}.${String(process.pid)}.tmp`;
     writeFileSync(temp, JSON.stringify({ approvals }, null, 2), { mode: 0o600 });
@@ -39,7 +39,7 @@ export const fileApprovalLedger = (path: string): SwapToolApprovalLedger => {
   /* eslint-enable functional/no-expression-statements */
 
   const recordNew = (
-    approvals: Record<string, SwapToolApproval>,
+    approvals: Readonly<Record<string, SwapToolApproval>>,
     key: string,
     approval: SwapToolApproval,
   ): boolean => {
@@ -48,15 +48,15 @@ export const fileApprovalLedger = (path: string): SwapToolApprovalLedger => {
   };
 
   const remove = (
-    approvals: Record<string, SwapToolApproval>,
+    approvals: Readonly<Record<string, SwapToolApproval>>,
     key: string,
-  ): Record<string, SwapToolApproval> => {
+  ): Readonly<Record<string, SwapToolApproval>> => {
     const { [key]: _removed, ...rest } = approvals;
     return rest;
   };
 
   const consumeExisting = (
-    approvals: Record<string, SwapToolApproval>,
+    approvals: Readonly<Record<string, SwapToolApproval>>,
     key: string,
   ): Promise<boolean> => {
     write(remove(approvals, key));
@@ -64,7 +64,7 @@ export const fileApprovalLedger = (path: string): SwapToolApprovalLedger => {
   };
 
   const useExisting = (
-    approvals: Record<string, SwapToolApproval>,
+    approvals: Readonly<Record<string, SwapToolApproval>>,
     key: string,
     found: SwapToolApproval,
   ): Promise<boolean> => {
