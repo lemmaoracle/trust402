@@ -3,7 +3,7 @@
  *
  * Flow (CLASSIC on testnets): /check_approval → /quote → /swap → send on our
  * own RPC. The agent never signs here: every signature goes through the
- * proof-gated signer it is given (`wrapSignerWithProofWithLedger`).
+ * proof-gated signer it is given (`wrapSignerWithProof`).
  *
  * Chain: Unichain Sepolia (1301). Tokens are the ones with real liquidity on
  * that chain — the WETH predeploy and the canonical USDC. A second USDC address

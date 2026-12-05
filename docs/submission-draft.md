@@ -47,16 +47,18 @@ The same gate also runs **before** a swap tool executes. A Claude Code
 
 ```
 tool args → stated trade → Uniswap quote (USD fixed) → swap intent
-  → swap-intent-v1 proof → verification → approval ledger
+  → swap-intent-v1 proof → verification → approval ledger (intent + proof)
 ```
 
-On refusal the tool never runs: Claude Code receives
-`permissionDecision: "deny"` (or exit 2), and OpenCode rejects the call. On
-approval the hook records the exact intent hash and nonce; the tool's signer
-gate finds that approval, re-checks the proof, recipient, and quote-time USD,
-and only then signs. The hook is the meaning-layer checkpoint — the wallet key
-stays inside the gated tool, never in the hook — and the signature gate remains
-the enforcement foundation. Both layers use **Unichain Sepolia** (chain ID 1301).
+The hook does not make a separate USD, expiry, recipient, or budget decision.
+Its allow/deny comes from proof generation and verification; an over-limit
+trade reaches the local prover and fails the circuit constraint. On refusal the
+tool never runs: Claude Code receives `permissionDecision: "deny"` (or exit 2),
+and OpenCode rejects the call. On approval the hook records the exact intent,
+proof, and nonce; the tool's signer gate finds that approval, re-verifies the
+stored proof, and enforces recipient, expiry, replay, cumulative budget, and
+quote-time USD before signing. The wallet key stays inside the gated tool,
+never in the hook. Both layers use **Unichain Sepolia** (chain ID 1301).
 
 ## Continuity
 The x402 trust layer existed before the event. The new work is the Uniswap gate:
@@ -65,7 +67,8 @@ and the demo swap wiring — all in commits after "add swap intent and
 proof-gated signer". `git log` separates them from the pre-existing body.
 
 ## Honest limits
-- Proofs are generated through the Lemma API (local proving is future work).
+- Proofs are generated locally with snarkjs after fetching circuit metadata from
+  Lemma and artifacts from IPFS; the trusted setup remains demo-grade.
 - The gate sits in front of the signer; separating the key (TEE/HSM) is future work.
 - The demo verifier re-checks proof binding and credential lifecycle locally; it
   does not re-run Groth16 (the verifier contract / `@lemmaoracle/verify` does).

@@ -12,6 +12,7 @@ import {
   createInMemoryLedger,
   hashSwapIntent,
   wrapSignerWithProofWithLedger,
+  type ProveOutput,
   type SwapIntent,
 } from "@trust402/protocol";
 import { intentFromQuote } from "./intent.js";
@@ -93,32 +94,31 @@ export const dryRunIntake = async (input: Readonly<{
   );
 
   const ledger = input.ledger ?? createInMemoryLedger();
-  const ctx = (): SwapVerifyContext => ({
+  const ctx: SwapVerifyContext = {
     artifact: toyArtifact(),
     gate: { role: "purchaser", maxSpend: input.ceilingCents ?? 5000 },
-    // A stand-in proof bound to this intent, so the dry run exercises the whole
-    // public-input path. Real runs supply the proveSwap output.
-    latestProof: () =>
-      ({
-        proof: "dry",
-        inputs: [
-          "role",
-          String(input.ceilingCents ?? 5000),
-          String(nowSec),
-          "commit",
-          ROOT,
-          (BigInt(intentHash(intent)) % BN254).toString(),
-          swapIntentBinding({
-            intentHash: intentHash(intent),
-            attemptedSpendUsd: Number(intent.usdAmount),
-            intentSalt: intent.salt,
-            nowSec,
-          }),
-        ],
-      }) as never,
     registry: { lookup: () => ROOT as `0x${string}` },
     nowSec,
-  });
+  };
+  // A stand-in proof bound to this intent, so the dry run exercises the whole
+  // public-input path. Real runs supply the proveSwap output.
+  const proof: ProveOutput = {
+    proof: "dry",
+    inputs: [
+      "role",
+      String(input.ceilingCents ?? 5000),
+      String(nowSec),
+      "commit",
+      ROOT,
+      (BigInt(intentHash(intent)) % BN254).toString(),
+      swapIntentBinding({
+        intentHash: intentHash(intent),
+        attemptedSpendUsd: Number(intent.usdAmount),
+        intentSalt: intent.salt,
+        nowSec,
+      }),
+    ],
+  };
 
   const gated = wrapSignerWithProofWithLedger(
     {
@@ -129,7 +129,7 @@ export const dryRunIntake = async (input: Readonly<{
     },
     {
       resolveIntent: () => Promise.resolve({ intent, provenIntentHash: intentHash(intent) }),
-      verify: () => verifySwapGate(ctx(), intent, intentHash(intent)),
+      verify: () => verifySwapGate(ctx, intent, intentHash(intent), proof),
       confirmUsd: () => Promise.resolve({ ok: true }),
     },
     ledger,

@@ -53,12 +53,9 @@ const proofFor = (i: ReturnType<typeof intent>): ProveOutput => ({
   ],
 });
 
-const withProof = (ctx: SwapVerifyContext, p: ProveOutput): SwapVerifyContext => ({ ...ctx, latestProof: () => p });
-
 const base = (): SwapVerifyContext => ({
   artifact: artifact(),
   gate: { role: "purchaser", maxSpend: 5000 },
-  latestProof: () => undefined,
   registry: { lookup: () => ROOT as `0x${string}` },
   nowSec: NOW,
 });
@@ -66,23 +63,27 @@ const base = (): SwapVerifyContext => ({
 describe("verifySwapGate", () => {
   it("passes for a matching intent, registered commitment, live credential", async () => {
     const i = intent("8000000");
-    await expect(verifySwapGate(withProof(base(), proofFor(i)), i, hashSwapIntent(i))).resolves.toMatchObject({ ok: true });
+    await expect(
+      verifySwapGate(base(), i, hashSwapIntent(i), proofFor(i)),
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it("refuses when the intent was already used", async () => {
     const i = intent("8000000");
     await expect(
-      verifySwapGate(withProof({ ...base(), isUsed: () => true }, proofFor(i)), i, hashSwapIntent(i)),
+      verifySwapGate(
+        { ...base(), isUsed: () => true },
+        i,
+        hashSwapIntent(i),
+        proofFor(i),
+      ),
     ).resolves.toMatchObject({ ok: false, reason: "INTENT_REPLAYED" });
-  });
-
-  it("refuses when no proof was generated", async () => {
-    const i = intent("8000000");
-    await expect(verifySwapGate(base(), i, hashSwapIntent(i))).resolves.toMatchObject({ ok: false, reason: "PROOF_REJECTED" });
   });
 
   it("refuses the $62 purchase over the $50 ceiling", async () => {
     const i = intent("62000000");
-    await expect(verifySwapGate(withProof(base(), proofFor(i)), i, hashSwapIntent(i))).resolves.toMatchObject({ ok: false, reason: "USD_LIMIT_EXCEEDED" });
+    await expect(
+      verifySwapGate(base(), i, hashSwapIntent(i), proofFor(i)),
+    ).resolves.toMatchObject({ ok: false, reason: "USD_LIMIT_EXCEEDED" });
   });
 });

@@ -162,3 +162,6 @@ Thumbs.db
 
 # Generated identity artifacts
 artifact.json
+
+# Local pre-tool approval ledger
+.swap/approvals.json

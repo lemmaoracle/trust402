@@ -47,11 +47,11 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
   「身元の有効性は agent-identity-v1 が担い、swap 証明とは別に提示する」と明記。
 
 ### B3. 累積上限と nonce の一回性
-- **配線済み（PR の更新分）**：署名者ラッパーに `replayGuard` を追加。verify の後・
-  署名の前に `intentId`（salt を除いた取引の id）を記録し、既出なら
-  `INTENT_REPLAYED` で fail-close。累積額は `wrapSignerWithProofWithLedger` の
-  台帳（`createInMemoryLedger`）が `usdLimit` を日次/累計で判定。永続化は demo が
-  `ledgerStore` を注入（未配線ならメモリ）。
+- **配線済み**：署名者ラッパーの `replayGuard` に `approvedIntentGuard`（pre-tool
+  の exact intent + proof を消費）と `cumulativeGuard`（日次累積）を compose。
+  approval が無い・使い切った・USD が一致しない署名は fail-close。累積額は永続
+  ledger が判定する。`wrapSignerWithProofWithLedger` は後方互換のヘルパーとして残る
+  が、pre-tool 経路では使わない。
 
 ### B4. USD 換算は回路外・`attemptedSpend` は自己申告
 - **配線済み（PR の更新分）**：`confirmUsd` を追加。verify の後・署名の前に、ゲートが
@@ -59,11 +59,13 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
   `USD_MISMATCH`。回路が保証するのは「申告額が上限以下」まで。
 - **Q&A の表現**：「回路は申告額の上限充足を判定し、換算の正しさはゲートの照合が担保する」。
 
-### B5. フック層は意味の層の点検口で、強制力の土台は署名ゲート
+### B5. フック層は proof checkpoint、強制力の土台は署名ゲート
 - `PreToolUse`（Claude Code）と `tool.execute.before`（OpenCode）は、ツール実行前に
   args から取引を読み、quote で USD を固定して `swap-intent-v1` を prove / verify し、
-  承認台帳へ intent hash と nonce を記録する。拒否ならツールは実行されない。
-- ただしフックは暗号学的な強制点ではない。harness がフックを呼ばない構成、matcher から
+  intent・proof・nonce を承認台帳へ記録する。拒否ならツールは実行されない。
+- フックは USD・期限・recipient・累積予算を事前判定しない。proof が作れるかで
+  allow / deny を決め、上限超過は circuit assertion で `PROOF_FAILED` になる。状態を持つ累積予算、replay、recipient、expiry は署名ゲートが強制する。
+- フックは暗号学的な強制点ではない。harness がフックを呼ばない構成、matcher から
   外れたツール名、エージェントがフック設定を変えられる環境では効かない。強制力の土台は、
   鍵の内側にある署名ゲート（`wrapSignerWithProof` の proof・recipient・`confirmUsd`）
   に置く。
@@ -92,9 +94,11 @@ ZK を使う理由（why-zk-proofs）で主張していることと、今日の�
 - **提出文で線を引く**：「デモ用の setup ceremony（802 制約・単独 contribute）。
   本番は複数参加の ceremony と別の vkey を使用」。
 
-### C3. 実行時の Lemma 依存（A1 と同根）
-- **提出文で線を引く / 将来課題**：prove と attestation 提出が API 前提。
-  `@lemmaoracle/verify` のローカル検証は標準フロー未配線。
+### C3. 実行時の Lemma / IPFS 依存（A1 と同根）
+- **提出文で線を引く / 将来課題**：circuit metadata は Lemma API、wasm/zkey は
+  IPFS から取得し、Groth16 の計算自体は snarkjs でローカル実行する。初回は
+  artifact 取得にネットワークが必要。
+- attestation 提出と `@lemmaoracle/verify` のローカル検証は標準フロー未配線。
 
 ---
 
