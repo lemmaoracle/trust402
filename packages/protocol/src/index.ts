@@ -35,6 +35,7 @@ export {
   randomIntentSalt,
   normalizeSwapIntent,
   swapIntentHash,
+  swapTradeId,
 } from "./swap-intent.js";
 export type { SwapIntent, SwapIntentInput } from "./swap-intent.js";
 export {
@@ -43,10 +44,38 @@ export {
   gateSwapIntent,
   swapIntentId,
   unixSecondsNow,
+  utcDayWindow,
   wrapSignerWithProof,
   wrapSignerWithProofWithLedger,
 } from "./wrap-signer-with-proof.js";
 export type { SwapGateError } from "./wrap-signer-with-proof.js";
+export {
+  createSwapToolGate,
+  isSwapToolName,
+  swapToolRequestFromArgs,
+} from "./swap-tool-gate.js";
+export type {
+  SwapToolCall,
+  SwapToolGate,
+  SwapToolGateBudget,
+  SwapToolGateCode,
+  SwapToolGateDecision,
+  SwapToolGateDefaults,
+  SwapToolGateOptions,
+  SwapToolQuote,
+  SwapToolRequest,
+} from "./swap-tool-gate.js";
+export {
+  approvedIntentGuard,
+  composeReplayGuards,
+  createInMemoryApprovalLedger,
+  latestSwapToolApproval,
+} from "./tool-approval.js";
+export type {
+  ApprovedIntentGuardOptions,
+  SwapToolApproval,
+  SwapToolApprovalLedger,
+} from "./tool-approval.js";
 export type {
   GateableSigner,
   SwapGateErrorCode,

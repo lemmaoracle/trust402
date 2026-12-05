@@ -21,6 +21,7 @@ The result: agents can autonomously pay (and trade) within cryptographically enf
 | `@trust402/roles` | ZK role-enforcement circuits (Groth16 + BN254). Witness builder, `fieldHash`, and on-chain submit. |
 | `@trust402/identity` | Agent identity proof (`agent-identity-v1`) — commit, prove, and submit via Lemma SDK. |
 | `@trust402/protocol` | Buyer-side `wrapFetchWithProof` — composes proof generation into the fetch pipeline. |
+| `@trust402/tool-gate` | Pre-tool hooks (Claude Code `PreToolUse`, OpenCode `tool.execute.before`) that evaluate swap calls against the same proof gate. |
 | `@trust402/cli` | CLI for agent identity operations (`trust402` command). |
 | `@trust402/demo` | End-to-end demo: resource server (x402 paid API) + agent CLI. |
 
@@ -161,6 +162,33 @@ re-check (`confirmUsd`), a one-time-use guard plus a cumulative ledger
 (`replayGuard`, `cumulativeGuard`, `createInMemoryLedger`), and a registered
 credential pin (`registeredCommitment`). The intent hash is salted so the
 low-entropy trade fields cannot be brute-forced.
+
+### Pre-tool hooks (Claude Code / OpenCode)
+
+The same gate can run before a harness executes a swap tool call. The hook is
+the **meaning-layer checkpoint**; the **signature gate is the foundation**, and
+the wallet key stays inside the gated tool — never in the hook.
+
+- `evaluateSwapToolCall({ tool, args })` in `@trust402/protocol` builds the
+  intent from the tool args, fixes USD from the quote, proves and verifies, and
+  records the intent hash + nonce in an approval ledger. Over-limit, malformed,
+  unprovable, or unapproved calls are refused.
+- `@trust402/tool-gate` adapts the core to Claude Code `PreToolUse` and OpenCode
+  `tool.execute.before`, and provides a file-backed approval ledger for the
+  cross-process case.
+- The tool's signer gate adds `approvedIntentGuard(approvals)` alongside the
+  existing cumulative guard. It finds the newest approval by a coarse,
+  quote-independent `tradeId`, then resolves the exact approved intent (same
+  salt). `maxSignatures: 2` covers Permit2 + swap; `confirmUsd` remains the
+  required quote-side re-check.
+- Keep the hook config and approval ledger outside the agent-writable project;
+  they are trusted policy inputs. The file ledger uses `0700` directories and
+  `0600` files, but a hard boundary against a same-user agent requires a
+  separate user or process.
+
+Installation, the `settings.json` hook example, the OpenCode plugin, and the
+signer-gate seam are in
+[`packages/tool-gate/README.md`](packages/tool-gate/README.md).
 
 ### What this proof layer does and does not claim
 
