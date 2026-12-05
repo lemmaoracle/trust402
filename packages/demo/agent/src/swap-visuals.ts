@@ -146,4 +146,24 @@ export const refusalCard = (
 export const say = (text: string, mode: PaceMode): Promise<void> =>
   typewriter(text, { delay: typeDelay(mode) });
 
+/** Blink a terminal cursor while the agent is thinking, then clear the line. */
+export const agentThinking = async (mode: PaceMode): Promise<void> => {
+  const durationMs = ms(PACING.thinkingMs, mode);
+  const blinkMs = Math.max(25, ms(PACING.cursorBlinkMs, mode));
+  const cycles = Math.max(1, Math.ceil(durationMs / (blinkMs * 2)));
+
+  process.stdout.write("  ");
+  await Array.from({ length: cycles }).reduce<Promise<void>>(
+    (previous) =>
+      previous.then(async () => {
+        process.stdout.write(chalk.dim("▌"));
+        await sleep(blinkMs);
+        process.stdout.write("\r\x1b[2K  ");
+        await sleep(blinkMs);
+      }),
+    Promise.resolve(),
+  );
+  process.stdout.write("\r\x1b[2K");
+};
+
 export { RULE };

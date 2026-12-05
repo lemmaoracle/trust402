@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { bar, budgetLine, refusalCard, shortAddr, usd } from "./swap-visuals.js";
+import { agentThinking, bar, budgetLine, refusalCard, shortAddr, usd } from "./swap-visuals.js";
 import { PACING, ms, scaleFor } from "./pacing.js";
 import { refusalMessage } from "./scenario.js";
 
@@ -30,6 +30,26 @@ describe("show visuals", () => {
   it("refusal message maps the cap codes to the soft ask-back", () => {
     expect(refusalMessage("USD_LIMIT_EXCEEDED")).toContain("Raise the limit, or order just one?");
     expect(refusalMessage("CUMULATIVE_LIMIT_EXCEEDED")).toContain("Raise the limit");
+  });
+
+  it("blinks a cursor while the agent is thinking", async () => {
+    vi.useFakeTimers();
+    const writes: string[] = [];
+    const write = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      writes.push(String(chunk));
+      return true;
+    });
+    try {
+      const thinking = agentThinking("dry");
+      await vi.advanceTimersByTimeAsync(1000);
+      await thinking;
+      const output = writes.join("");
+      expect(output).toContain("▌");
+      expect(output).toContain("\r\x1b[2K");
+    } finally {
+      write.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("shows that the circuit cannot produce a valid proof", () => {

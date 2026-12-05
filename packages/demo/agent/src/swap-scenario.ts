@@ -13,6 +13,7 @@ import chalk from "chalk";
 import { displayPhaseBanner, asyncSpinner, typewriter } from "./tui.js";
 import { PACING, type PaceMode, ms, sleep } from "./pacing.js";
 import {
+  agentThinking,
   delegationContract,
   gateVerdict,
   quoteCard,
@@ -97,6 +98,7 @@ const runSuccess = async (
 
   // Phase 3 — the agent notices.
   displayPhaseBanner("Phase 3: <AGENT> Noticed a Shortage", "cyan");
+  await agentThinking(mode);
   await say("  I checked the household stock.", mode);
   stockLine("Detergent", 2, 6, "runs out in ~3 days");
   await say(
@@ -122,6 +124,7 @@ const runSuccess = async (
     },
   );
   agent ? console.log(chalk.dim("  Read: swap-integration · decision_origin=autonomous")) : undefined;
+  await agentThinking(mode);
   await say("  Converting treasury WETH to USDC, then paying the restock store.", mode);
   await p.hold("Continue");
 

@@ -9,7 +9,11 @@ export const PACING = {
   /** Scale applied to every wait/typewriter delay. 1 = filming speed. */
   scale: Number(process.env.DEMO_PACE ?? "1"),
   /** Per-character delay for typewriter text. */
-  typewriterMs: 18,
+  typewriterMs: 36,
+  /** How long the agent appears to think before a response. */
+  thinkingMs: 2000,
+  /** Half-cycle of the blinking cursor while the agent is thinking. */
+  cursorBlinkMs: 350,
   /** Minimum time a spinner stays visible, so it reads on video. */
   spinnerMinMs: 1200,
   /** Short pause after a banner appears. */
