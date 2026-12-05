@@ -28,7 +28,7 @@ import {
 } from "./swap/trading-api.js";
 import { runSwapScenario, type ExecutedSwap, type ScenarioBalances } from "./swap-scenario.js";
 import { shortAddr, usd } from "./swap-visuals.js";
-import { displayPhaseBanner, waitForKeypress } from "./tui.js";
+import { askYesNo, displayPhaseBanner, waitForKeypress } from "./tui.js";
 import { displaySwapSummary } from "./summary-swap.js";
 
 const fail = (message: string): never => {
@@ -39,6 +39,12 @@ const REPO = path.resolve(import.meta.dirname, "..", "..", "..", "..");
 const CAP_CENTS = 5000;
 const DRY = process.argv.includes("--dry");
 const MODE = DRY ? "dry" : "film";
+
+const holdForCamera = (prompt: string): Promise<void> =>
+  DRY ? Promise.resolve() : waitForKeypress(prompt);
+
+const confirmForCamera = (prompt: string): Promise<boolean> =>
+  DRY ? Promise.resolve(true) : askYesNo(prompt);
 
 // Show amounts: ~$8 success, ~$62 refused. The demo pins WETH/USDC at test
 // uniswap quotes (1 WETH ≈ 30,000 USDC on testnet), so these are token units
@@ -168,7 +174,7 @@ const main = async (): Promise<void> => {
   displayPhaseBanner("Phase 1: <AGENT> Loaded", "cyan");
   console.log(chalk.dim("  Skill: swap-integration · x402 payments · proof-gated signing"));
   console.log(chalk.dim(`  Agent wallet ${shortAddr(account.address)}${DRY ? " (dry)" : ""}`));
-  await (DRY ? Promise.resolve() : waitForKeypress("Continue to the delegation"));
+  await holdForCamera("Continue to the delegation");
 
   const initial = DRY ? { weth: "0.0050", usd: usd(15000), usdc: "20.00" } : await readBalances(account.address);
 
@@ -176,7 +182,8 @@ const main = async (): Promise<void> => {
     {
       balances: () => Promise.resolve(initial),
       trade,
-      hold: () => Promise.resolve(),
+      hold: holdForCamera,
+      confirm: confirmForCamera,
     },
     MODE,
     {
@@ -191,7 +198,8 @@ const main = async (): Promise<void> => {
   await displaySwapSummary({
     capCents: CAP_CENTS,
     spentCents: result.successUsd,
-    refusedCents: 6200,
+    refusedCents: result.refusedCents,
+    declined: result.declined,
     txHash: result.txHash,
     balances: final,
     dry: DRY,

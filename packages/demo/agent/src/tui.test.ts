@@ -70,6 +70,21 @@ describe("typewriter", () => {
   });
 });
 
+describe("parseYesNo", () => {
+  it("accepts only explicit yes answers", async () => {
+    const { parseYesNo } = await import("./tui.js");
+
+    expect(parseYesNo("y")).toBe(true);
+    expect(parseYesNo("Y")).toBe(true);
+    expect(parseYesNo(" yes ")).toBe(true);
+    expect(parseYesNo("n")).toBe(false);
+    expect(parseYesNo("no")).toBe(false);
+    expect(parseYesNo("")).toBe(false);
+    expect(parseYesNo("   ")).toBe(false);
+    expect(parseYesNo("maybe")).toBe(false);
+  });
+});
+
 describe("asyncSpinner", () => {
   it("should pass through the resolved value from the operation", async () => {
     const { asyncSpinner } = await import("./tui.js");

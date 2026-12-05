@@ -10,10 +10,9 @@
  * decides what is shown and when.
  */
 import chalk from "chalk";
-import { displayPhaseBanner, printStateChange, waitForKeypress, asyncSpinner, typewriter } from "./tui.js";
+import { displayPhaseBanner, asyncSpinner, typewriter } from "./tui.js";
 import { PACING, type PaceMode, ms, sleep } from "./pacing.js";
 import {
-  budgetLine,
   delegationContract,
   gateVerdict,
   quoteCard,
@@ -44,8 +43,10 @@ export type ScenarioDeps = Readonly<{
   balances: () => Promise<ScenarioBalances>;
   /** Run a trade for `usdCents` of USDC; returns what happened. */
   trade: (usdCents: number) => Promise<ExecutedSwap>;
-  /** TUI Enter gate; dry mode makes it instant for rehearsal. */
+  /** TUI Enter gate; the caller supplies a no-op for dry rehearsal. */
   hold: (prompt: string) => Promise<void>;
+  /** TUI consent gate; the caller supplies auto-yes for dry rehearsal. */
+  confirm: (prompt: string) => Promise<boolean>;
 }>;
 
 const fmtDeadline = (unix: number): string =>
@@ -64,16 +65,26 @@ const wrapWords = (text: string, width: number, indent: string): ReadonlyArray<s
         : [...lines, `${indent}${word}`];
     }, [""]);
 
-const paced = (mode: PaceMode) => ({
+const paced = (deps: ScenarioDeps, mode: PaceMode) => ({
   spinnerMinMs: () => ms(PACING.spinnerMinMs, mode),
-  hold: (prompt: string) => (mode === "dry" ? Promise.resolve() : waitForKeypress(prompt)),
+  hold: (prompt: string) => deps.hold(prompt),
+  confirm: (prompt: string) => deps.confirm(prompt),
 });
 
 export type ScenarioResult = Readonly<{
   successUsd: number;
-  refused: boolean;
+  refusedCents?: number;
+  declined: boolean;
   txHash?: string;
 }>;
+
+type SuccessOutcome =
+  | Readonly<{ approved: true; trade: ExecutedSwap }>
+  | Readonly<{ approved: false }>;
+
+type RefusalOutcome =
+  | Readonly<{ attempted: true; trade: ExecutedSwap }>
+  | Readonly<{ attempted: false }>;
 
 const runSuccess = async (
   deps: ScenarioDeps,
@@ -81,8 +92,8 @@ const runSuccess = async (
   spendUsd: number,
   initial: ScenarioBalances,
   capCents: number,
-): Promise<ExecutedSwap> => {
-  const p = paced(mode);
+): Promise<SuccessOutcome> => {
+  const p = paced(deps, mode);
 
   // Phase 3 — the agent notices.
   displayPhaseBanner("Phase 3: <AGENT> Noticed a Shortage", "cyan");
@@ -91,9 +102,15 @@ const runSuccess = async (
   console.log(chalk.white(`\n  "Detergent is down to 2 loads — about 3 days. Buy more?"`));
   await p.hold("Continue");
 
-  // Phase 4 — the user says one word.
+  // Phase 4 — the user answers for real.
   displayPhaseBanner("Phase 4: User", "cyan");
-  console.log(chalk.bold.white("\n  > yes"));
+  const approved = await p.confirm("Order the detergent?");
+  console.log(chalk.bold.white(`\n  > ${approved ? "yes" : "no"}`));
+  if (!approved) {
+    console.log(chalk.dim('  Agent: "Understood — I\'ll leave it for now."'));
+    await p.hold("Continue to summary");
+    return { approved: false };
+  }
   const agent = await asyncSpinner(
     "Reading swap-integration skill",
     async () => {
@@ -138,7 +155,7 @@ const runSuccess = async (
     console.log(chalk.green(`  tx ${shortAddr(trade.txHash)} — success`));
   }
   await p.hold("Continue");
-  return trade;
+  return { approved: true, trade };
 };
 
 const runRefusal = async (
@@ -146,20 +163,28 @@ const runRefusal = async (
   mode: PaceMode,
   attemptedCents: number,
   capCents: number,
-  trade: ExecutedSwap,
-): Promise<void> => {
-  const p = paced(mode);
+): Promise<RefusalOutcome> => {
+  const p = paced(deps, mode);
 
-  // Phase 7 — the air changes here: a different banner, no typewriter, so the
-  // refusal reads as a hard stop, not a step.
-  displayPhaseBanner("Phase 7: REFUSED — Nothing Signed", "red");
+  // Phase 7 — the proposal comes first; the refusal banner is only earned
+  // after the user's real yes.
+  displayPhaseBanner("Phase 7: The Bigger Basket", "red");
   console.log(chalk.white("\n  Agent proposes: fabric softener, jumbo multipack (3)."));
   stockLine("Fabric softener", 0, 6, "bundle of 3");
   console.log(chalk.white(`\n  Cost ≈ ${usd(attemptedCents)}.`));
   await p.hold("Continue");
 
-  console.log(chalk.bold.white("\n  > yes"));
-  // The user consented; the proof still refuses. Immediate, no typewriter.
+  const approved = await p.confirm("Order the fabric softener multipack?");
+  console.log(chalk.bold.white(`\n  > ${approved ? "yes" : "no"}`));
+  if (!approved) {
+    console.log(chalk.dim('  Agent: "Understood — I\'ll leave it for now."'));
+    await p.hold("Continue to summary");
+    return { attempted: false };
+  }
+
+  // Only after the real consent does the over-cap basket reach the gate.
+  const trade = await deps.trade(attemptedCents);
+  displayPhaseBanner("Phase 7: REFUSED — Nothing Signed", "red");
   await sleep(ms(Math.round(PACING.gateBeatMs / 2), mode));
   refusalCard(attemptedCents, capCents, trade.reason ?? "USD_LIMIT_EXCEEDED");
   console.log(
@@ -173,6 +198,7 @@ const runRefusal = async (
   const last = quoted.length - 1;
   console.log(chalk.white(`\n${quoted.map((line, i) => (i === last ? `${line}"` : line)).join("\n")}`));
   await p.hold("Continue to summary");
+  return { attempted: true, trade };
 };
 
 /** Run the whole scenario and return the facts the summary needs. */
@@ -192,18 +218,22 @@ export const runSwapScenario = async (
     balanceWeth: initial.weth,
     balanceUsd: initial.usd,
   });
-  await paced(mode).hold("Continue");
+  await paced(deps, mode).hold("Continue");
 
-  const ok = await runSuccess(deps, mode, input.spendUsd, initial, input.capCents);
+  const success = await runSuccess(deps, mode, input.spendUsd, initial, input.capCents);
+  if (!success.approved) {
+    return { successUsd: 0, declined: true };
+  }
+  const ok = success.trade;
 
-  // The over-cap basket really goes through the gate too, so its reason is
-  // what the runner returned (USD_LIMIT_EXCEEDED), not a guess.
-  const over = await deps.trade(input.overCents);
-  await runRefusal(deps, mode, input.overCents, input.capCents, over);
+  // The over-cap basket only goes through the gate after the user consents, so
+  // its reason is what the runner returned, not a guess.
+  const second = await runRefusal(deps, mode, input.overCents, input.capCents);
 
   return {
     successUsd: ok.ok ? Number(ok.usdAmount) : 0,
-    refused: true,
+    ...(second.attempted ? { refusedCents: input.overCents } : {}),
+    declined: !second.attempted,
     ...(ok.txHash === undefined ? {} : { txHash: ok.txHash }),
   };
 };
