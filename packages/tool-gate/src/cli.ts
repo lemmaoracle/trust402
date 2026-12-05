@@ -11,13 +11,27 @@ import { readFileSync } from "node:fs";
 import { runClaudeCodeHook } from "./claude-code.js";
 import { GATE_CONFIG_ENV, loadToolGateConfig } from "./config.js";
 
+/**
+ * Exit after the hook's stdout/stderr have drained.
+ *
+ * A gate config may load a prover or RPC client that leaves a socket or timer
+ * open. A PreToolUse hook must terminate once it has a decision; waiting for the
+ * event loop to empty would hold the tool call until the harness times out.
+ */
+const finish = (code: 0 | 2, stdout: string, stderr: string): void => {
+  let pending = 2;
+  const done = (): void => {
+    pending -= 1;
+    if (pending === 0) process.exit(code);
+  };
+  process.stdout.write(stdout, done);
+  process.stderr.write(stderr, done);
+};
+
 const main = async (): Promise<void> => {
   const specifier = process.env[GATE_CONFIG_ENV];
   if (specifier === undefined || specifier.length === 0) {
-    process.stderr.write(
-      `trust402: ${GATE_CONFIG_ENV} is not set; refusing the tool call\n`,
-    );
-    process.exitCode = 2;
+    finish(2, "", `trust402: ${GATE_CONFIG_ENV} is not set; refusing the tool call\n`);
     return;
   }
   const raw = readFileSync(0, "utf8");
@@ -26,14 +40,13 @@ const main = async (): Promise<void> => {
     rawInput: raw,
     evaluate: gate.evaluateSwapToolCall,
   });
-  if (result.stdout.length > 0) process.stdout.write(result.stdout);
-  if (result.stderr.length > 0) process.stderr.write(result.stderr);
-  process.exitCode = result.exitCode;
+  finish(result.exitCode, result.stdout, result.stderr);
 };
 
 main().catch((error: unknown) => {
-  process.stderr.write(
+  finish(
+    2,
+    "",
     `trust402: ${error instanceof Error ? error.message : String(error)}\n`,
   );
-  process.exitCode = 2;
 });
