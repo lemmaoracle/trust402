@@ -28,7 +28,12 @@ import {
 } from "./swap/trading-api.js";
 import { runSwapScenario, type ExecutedSwap, type ScenarioBalances } from "./swap-scenario.js";
 import { shortAddr, usd } from "./swap-visuals.js";
-import { askYesNo, displayPhaseBanner, waitForKeypress } from "./tui.js";
+import {
+  askYesNo,
+  asyncSpinner,
+  displayPhaseBanner,
+  waitForKeypress,
+} from "./tui.js";
 import { displaySwapSummary } from "./summary-swap.js";
 
 const fail = (message: string): never => {
@@ -120,7 +125,7 @@ const main = async (): Promise<void> => {
         quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
         recipient: account.address,
         validUntil: now + 30,
-        ...(over ? { reason: "USD_LIMIT_EXCEEDED" } : { txHash: `0x${"d".repeat(64)}` }),
+        ...(over ? { reason: "UNSATISFIABLE_WITNESS" } : { txHash: `0x${"d".repeat(64)}` }),
       };
     }
     const lemma = create({ apiBase: process.env.LEMMA_API_BASE ?? "https://workers.lemma.workers.dev", apiKey: process.env.LEMMA_API_KEY! });
@@ -133,8 +138,22 @@ const main = async (): Promise<void> => {
         artifact: liveArtifact!,
         gate,
         ledger: ledgerFrom(path.join(REPO, ".swap", "ledger.json")),
+        attemptOverLimitProof: usdCents > CAP_CENTS,
         proveIntent: async (intent) => {
-          const p = await proveSwap({ lemmaClient: lemma, artifact: liveArtifact!, gate, intentSalt: intent.salt }, intent);
+          const prove = () =>
+            proveSwap(
+              {
+                lemmaClient: lemma,
+                artifact: liveArtifact!,
+                gate,
+                intentSalt: intent.salt,
+              },
+              intent,
+            );
+          const p =
+            usdCents > CAP_CENTS
+              ? await asyncSpinner("Attempting swap-intent proof locally", prove)
+              : await prove();
           latest = p;
           quoteOut = (BigInt(intent.usdAmount) * 10_000n).toString();
           return { intentHash: p.intentHash };
@@ -162,7 +181,10 @@ const main = async (): Promise<void> => {
       : {
           ok: false,
           stage: run.stage,
-          reason: run.reason,
+          reason:
+            usdCents > CAP_CENTS && run.reason?.startsWith("proof failed:")
+              ? "UNSATISFIABLE_WITNESS"
+              : run.reason,
           intentHash: latest?.intentHash ?? "",
           usdAmount: String(usdCents),
           quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,

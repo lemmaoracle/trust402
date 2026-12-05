@@ -202,7 +202,13 @@ const runRefusal = async (
   const closing = wrapWords(refusalMessage(trade.reason ?? "USD_LIMIT_EXCEEDED"), 66, "");
   const quoted = closing.map((line, i) => (i === 0 ? `  Agent: "${line}` : `          ${line}`));
   const last = quoted.length - 1;
-  console.log(chalk.white(`\n${quoted.map((line, i) => (i === last ? `${line}"` : line)).join("\n")}`));
+  await agentThinking();
+  await say(
+    chalk.white(
+      `\n${quoted.map((line, i) => (i === last ? `${line}"` : line)).join("\n")}`,
+    ),
+    mode,
+  );
   await p.hold("Continue to summary");
   return { attempted: true, trade };
 };

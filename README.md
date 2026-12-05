@@ -270,8 +270,10 @@ pnpm run-swap 0.00027     # real proof-gated swap (~$8 USDC)
 proof gate, and the unprovable basket). `pnpm scenario --dry` runs the same beats at
 rehearsal speed with no chain I/O. It still waits for Enter at each phase boundary
 and at the final summary so you can rehearse the delivery; the y/N consent is
-answered automatically. Tune pacing via `packages/demo/agent/src/pacing.ts`
-(`DEMO_PACE` scales all waits).
+answered automatically. In the live take, Phase 7 actually attempts the local
+Groth16 proof; the over-limit witness cannot satisfy the circuit, so proof
+generation fails before any signature. Tune pacing via
+`packages/demo/agent/src/pacing.ts` (`DEMO_PACE` scales all waits).
 
 `run-swap` runs a single swap live: `/check_approval` → `/quote` → intent →
 `swap-intent-v1` proof (Lemma) → gate → sign → `/swap` → send. A trade over the
