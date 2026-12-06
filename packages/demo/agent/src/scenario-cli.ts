@@ -20,6 +20,7 @@ import { createPublicClient, http, formatEther, formatUnits } from "viem";
 import type { IdentityArtifact } from "@trust402/protocol";
 import { fileApprovalLedger } from "@trust402/tool-gate";
 import { submitSwapProof, verifySwapGate, ledgerFrom } from "./swap/verify.js";
+import { waitForSettlementTx } from "./swap/settlement.js";
 import { runGatedSwap, unichainSepolia } from "./swap/runner.js";
 import { createDemoPreToolGate } from "./swap/pre-tool.js";
 import {
@@ -229,26 +230,57 @@ const main = async (): Promise<void> => {
         slippage: 0.5,
       },
     );
-    return run.ok
-      ? {
-          ok: true,
-          txHash: run.txHash,
-          intentHash: run.intentHash,
-          usdAmount: run.intent.usdAmount,
-          quoteOut: `${(Number(run.intent.minAmountOut) / 1e6).toFixed(2)} USDC`,
-          recipient: run.intent.recipient,
-          validUntil: run.intent.validUntil,
-        }
-      : {
-          ok: false,
-          stage: run.stage,
-          reason: run.reason,
-          intentHash: decision.intentHash,
-          usdAmount: String(usdCents),
-          quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
-          recipient: account.address,
-          validUntil: Math.floor(Date.now() / 1000) + 30,
-        };
+    if (!run.ok) {
+      return {
+        ok: false,
+        stage: run.stage,
+        reason: run.reason,
+        intentHash: decision.intentHash,
+        usdAmount: String(usdCents),
+        quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
+        recipient: account.address,
+        validUntil: Math.floor(Date.now() / 1000) + 30,
+      };
+    }
+
+    // The swap is already sent. Show where the (asynchronous) proof submission
+    // landed before the scenario moves to the next phase.
+    const submitted = await preTool?.proofSubmission();
+    if (submitted === undefined) {
+      console.log(chalk.yellow("  ! Lemma proof submission unavailable"));
+    } else {
+      console.log(chalk.dim("  Waiting for the Lemma settlement tx…"));
+      const settlementTx = await waitForSettlementTx(
+        createPublicClient({
+          chain: unichainSepolia,
+          transport: http(
+            process.env.UNICHAIN_SEPOLIA_RPC_URL ??
+              "https://sepolia.unichain.org",
+          ),
+        }),
+        {
+          chainId: cfg.chainId,
+          verificationId: submitted.verificationId,
+        },
+      );
+      console.log(chalk.green("  ✓ Lemma proof settled on-chain"));
+      console.log(`    vrf  ${submitted.verificationId}`);
+      console.log(
+        settlementTx === undefined
+          ? chalk.yellow("    tx   not found within 60s")
+          : `    tx   ${unichainSepolia.blockExplorers.default.url}/tx/${settlementTx}`,
+      );
+    }
+
+    return {
+      ok: true,
+      txHash: run.txHash,
+      intentHash: run.intentHash,
+      usdAmount: run.intent.usdAmount,
+      quoteOut: `${(Number(run.intent.minAmountOut) / 1e6).toFixed(2)} USDC`,
+      recipient: run.intent.recipient,
+      validUntil: run.intent.validUntil,
+    };
   };
 
   await holdForCamera("Continue to Phase 1");
