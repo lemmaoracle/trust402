@@ -14,6 +14,10 @@ API routes WETH→USDC there, whereas Base Sepolia returns no route.
 
 The result: agents can autonomously pay and trade within cryptographically enforced constraints. No valid proof, no signature. Proof artifacts and their attestations are handled separately from the local Groth16 check.
 
+## How this repository is maintained
+
+Development decisions and strategy for Trust402 are managed in CLUBS, our coordination system. The OpenSpec documents in this repository are snapshots synced from those decisions.
+
 ## Packages
 
 | Package | Description |

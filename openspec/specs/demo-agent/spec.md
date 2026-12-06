@@ -1,3 +1,7 @@
+## Purpose
+
+Defines the interactive x402 payment demo: startup, identity artifact, two payment attempts, attestation verification, and the closing summary.
+
 ## Requirements
 
 ### Requirement: SKILL.md loading and display
@@ -8,37 +12,87 @@ The agent SHALL load and display the content of `@trust402/protocol/SKILL.md` at
 - **THEN** it reads and displays the SKILL.md content (or a summary) before processing user queries
 
 ### Requirement: Fixed user query simulation
-The agent SHALL process predefined user queries without requiring user input for the queries themselves. The queries SHALL be hardcoded: (1) "Q1 2026 financial report for Example Corp" (results in $0.01 payment), followed by (2) "All the historical financial report for Example Corp" (results in $500 payment attempt). Both queries SHALL be displayed using typewriter-style character-by-character text streaming at ~100ms per character.
 
-#### Scenario: First query displayed with typewriter effect
-- **WHEN** the agent reaches the AI reasoning phase
-- **THEN** it displays "Q1 2026 financial report for Example Corp" using typewriter streaming at ~100ms per character
+The agent SHALL process predefined user queries without requiring user input for
+the queries themselves. The queries SHALL be:
 
-#### Scenario: Second query displayed with typewriter effect
-- **WHEN** the first payment cycle completes and the agent proceeds to the second payment attempt
-- **THEN** it displays "All the historical financial report for Example Corp" using typewriter streaming at ~100ms per character
+1. `Q1 2026 financial report for Example Corp` — the $0.01 `GET /ir/2026q1`
+   payment;
+2. `Sign master service agreement with Example Corp` — the $500
+   `POST /contract` attempt.
+
+Both queries SHALL be displayed with character-by-character typewriter output.
+The demo uses a 40 ms delay for the query line and a 5 ms delay for reasoning
+copy.
+
+#### Scenario: First query displayed
+
+- **WHEN** the agent reaches Phase 3
+- **THEN** it streams `Q1 2026 financial report for Example Corp`
+
+#### Scenario: Second query displayed
+
+- **WHEN** the agent reaches the budget-enforcement phase
+- **THEN** it streams `Sign master service agreement with Example Corp`
 
 ### Requirement: AI reasoning simulation
-The agent SHALL simulate AI reasoning by displaying staged output that shows: (1) query interpretation, (2) API discovery (identifying the IR API at `/ir/2026q1`), (3) attestation awareness (noting that the response will include a verifiable docHash), and (4) payment decision. Each reasoning stage SHALL be preceded by a keypress-gated pause so the presenter controls the pacing.
 
-#### Scenario: Reasoning stages with pacing gates
-- **WHEN** the agent processes the first predefined query
-- **THEN** it displays four reasoning stages in sequence, with a keypress-gated pause between each stage allowing the presenter to advance one stage at a time
+The agent SHALL display staged reasoning for each query. The first query SHALL
+show query analysis, API discovery (`GET /ir/2026q1` at $0.01), attestation
+awareness (the response carries a docHash), and the authorization decision. The
+second query SHALL show query analysis, API discovery (`POST /contract` at
+$500), and the authorization attempt.
+
+The reasoning stages SHALL stream automatically; pacing pauses SHALL be at the
+surrounding phase boundaries, not between every reasoning stage.
+
+#### Scenario: First-query reasoning stages
+
+- **WHEN** the agent processes the first query
+- **THEN** it displays the four stages in sequence and proceeds to payment
+
+#### Scenario: Second-query reasoning stages
+
+- **WHEN** the agent processes the second query
+- **THEN** it displays the three stages in sequence and proceeds to the payment
+  attempt
 
 ### Requirement: IdentityArtifact detection and generation dialog
-The agent SHALL check for an existing IdentityArtifact file (default `artifact.json`). If absent, it SHALL pause and prompt the user to generate one by running `trust402 create` + `trust402 prove`, or offer to run the commands automatically if the required environment variables (`LEMMA_API_KEY`, `AGENT_PRIVATE_KEY`) are set.
+
+The agent SHALL check for an existing identity artifact at `ARTIFACT_PATH`
+(default `./artifact.json`). If the file is missing, it SHALL explain the
+four-part artifact (commit, proof, docHash, credential) and offer to generate
+one in-process.
+
+When `LEMMA_API_KEY` and `HOLDER_PUBLIC_KEY` are set, a `y`/`yes` answer SHALL
+create a credential, load the identity schema, register the encrypted document,
+prove `agent-identity-v1`, submit the proof, save the artifact, and show the
+"Agent Identity Completed" state block. A non-affirmative answer SHALL exit with
+an error that the artifact is required.
+
+When the required keys are missing, the prompt SHALL instead show the manual
+`trust402 create` + `trust402 prove` commands.
 
 #### Scenario: Artifact exists
-- **WHEN** the agent starts and `artifact.json` exists in the working directory
-- **THEN** it loads the artifact and proceeds to the payment phase without prompting
 
-#### Scenario: Artifact absent, user chooses to generate
-- **WHEN** the agent starts and `artifact.json` does not exist
-- **THEN** it displays a dialog explaining the IdentityArtifact requirement and offers to generate one automatically
+- **WHEN** the artifact file exists
+- **THEN** it is loaded and the flow proceeds without prompting
 
-#### Scenario: Artifact absent, user declines
-- **WHEN** the user declines IdentityArtifact generation
-- **THEN** the agent exits with an error message explaining that an IdentityArtifact is required
+#### Scenario: Artifact absent and auto-generation accepted
+
+- **WHEN** the user answers `y` and the required keys are present
+- **THEN** the agent generates, proves, submits, saves, and displays the artifact
+
+#### Scenario: Artifact absent and auto-generation declined
+
+- **WHEN** the user answers anything other than `y`/`yes`
+- **THEN** the agent exits with an error explaining that the artifact is required
+
+#### Scenario: Required keys missing
+
+- **WHEN** `LEMMA_API_KEY` or `HOLDER_PUBLIC_KEY` is missing
+- **THEN** the prompt shows the manual CLI instructions instead of offering
+  in-process generation
 
 ### Requirement: Proof-gated payment execution
 The agent SHALL compose `wrapFetchWithProof` (from `@trust402/protocol`) with `wrapFetchWithPayment` (from `@x402/fetch`) in the documented order: payment fetch wraps proof fetch wraps native fetch. The `PaymentGate` SHALL use role `"purchaser"` with `maxSpend` configurable via environment variable (default 1000 = $10.00). The agent SHALL execute two sequential payment attempts: (1) `GET /ir/2026q1` at $0.01 USDC (expected to succeed), followed by (2) `POST /contract` at $500 USDC (expected to fail due to the role-spend-limit proof rejecting the $500 amount against the $10.00 budget). Both payment attempts SHALL display an async spinner animation while in progress.
@@ -71,18 +125,43 @@ After both payment cycles complete, the agent SHALL output a human-readable summ
 
 #### Scenario: Complete summary with blockchain events
 - **WHEN** both payment cycles complete (one success, one failure)
-- **THEN** the agent prints a formatted summary containing: identity proof (circuit ID: `agent-identity-v1`), role proof (circuit ID: `role-spend-limit-v1`), submission status for each, attestation verification result ("verified"), financial data (Example Corp, Q1 2026, $1.25B revenue, $340M profit), successful payment details ($0.01 USDC on Base Sepolia), failed payment details ($500 — budget exceeded), then a keypress-gated pause, then `DocumentRegistered` and `ProofSettled` blockchain event logs
+- **THEN** the agent prints a formatted summary containing: identity proof (circuit ID: `agent-identity-v1`), role proof (circuit ID: `role-spend-limit-v1`), submission status for each, attestation verification result ("verified"), financial data (Example Corp, Q1 2026, $1.25B revenue, $340M profit), successful payment details ($0.01 USDC on Unichain Sepolia), failed payment details ($500 — budget exceeded), then a keypress-gated pause, then `DocumentRegistered` and `ProofSettled` blockchain event logs
 
 ### Requirement: Environment variable configuration
-The agent SHALL read the following environment variables: `RESOURCE_URL` (demo resource server URL, required), `LEMMA_API_KEY` (Lemma API key, required), `AGENT_PRIVATE_KEY` (wallet private key for x402 payments, required), `ARTIFACT_PATH` (path to IdentityArtifact file, default `./artifact.json`), `MAX_SPEND` (spend limit in USD cents, default 1000 = $10.00), `BASE_SEPOLIA_RPC_URL` (optional — for blockchain event queries; if absent, event logs SHALL be skipped with a warning message).
 
-#### Scenario: Missing required environment variable
-- **WHEN** the agent starts without `RESOURCE_URL` set
-- **THEN** it exits with an error message indicating the missing variable
+The agent SHALL require `RESOURCE_URL`, `LEMMA_API_KEY`, `AGENT_PRIVATE_KEY`,
+and `HOLDER_PUBLIC_KEY`.
 
-#### Scenario: Blockchain event query with no RPC
-- **WHEN** the agent completes the flow without `BASE_SEPOLIA_RPC_URL`
-- **THEN** the summary skips the blockchain event logs and displays a brief note that RPC access is needed for on-chain event display
+The agent SHALL read these optional variables with their defaults:
+
+- `ARTIFACT_PATH` (default `./artifact.json`)
+- `MAX_SPEND` (default `1000` = $10.00)
+- `LEMMA_API_BASE` (default `https://workers.lemma.workers.dev`)
+- `AGENT_ID` (falls back to `AGENT_ENS_NAME`, then `agent.trust402.eth`)
+- `ISSUER_ID` (falls back to `ISSUER_ENS_NAME`, then `issuer.trust402.eth`)
+- `AGENT_ENS_NAME` (default `agent.trust402.eth`)
+- `ISSUER_ENS_NAME` (default `issuer.trust402.eth`)
+- `BASE_SEPOLIA_RPC_URL` (optional blockchain event queries)
+- `ETHEREUM_RPC_URL` (ENS resolution; defaults to a public mainnet RPC)
+- `UNICHAIN_SEPOLIA_RPC_URL` (default `https://sepolia.unichain.org`)
+- `UNISWAP_API_KEY` (swap demo)
+- `SWAP_LEDGER_PATH` and `SWAP_REGISTRY_PATH` (persisted swap state)
+- `KEEPERHUB_WEBHOOK_URL` and `KEEPERHUB_API_KEY` (spend-limit alerts)
+
+#### Scenario: Missing required variable
+
+- **WHEN** any required variable is absent or empty
+- **THEN** the agent exits with a message naming every missing variable
+
+#### Scenario: Missing optional RPC
+
+- **WHEN** `BASE_SEPOLIA_RPC_URL` is absent
+- **THEN** the blockchain event section is skipped with a note
+
+#### Scenario: Defaults applied
+
+- **WHEN** `MAX_SPEND`, `ARTIFACT_PATH`, or the ENS names are absent
+- **THEN** the documented defaults are used
 
 ### Requirement: ENS name used in credential creation
 The `createTestCredential` function SHALL use the ENS name (from `env.agentId`) as `subjectId` and the issuer ENS name (from `env.issuerId`) as `issuerId` in the generated credential.
@@ -92,15 +171,22 @@ The `createTestCredential` function SHALL use the ENS name (from `env.agentId`) 
 - **THEN** the resulting credential has `subjectId: "agent.trust402.eth"` and `issuerId: "issuer.trust402.eth"`
 
 ### Requirement: Startup displays ENS resolution results
-The agent SHALL display ENS resolution results during startup, showing each ENS name and its resolved address (or a warning if resolution failed).
 
-#### Scenario: Successful resolution display
-- **WHEN** the agent starts and ENS names resolve successfully
-- **THEN** the startup output includes lines showing `✓ agent.trust402.eth → 0x...` for each resolved name
+The agent SHALL resolve the agent and issuer ENS names at startup through
+`resolveEnsNames` and SHALL display the results in the agent budget table.
 
-#### Scenario: Partial resolution failure display
-- **WHEN** the agent starts and one ENS name resolves but another fails
-- **THEN** the startup output shows the successful resolution and a warning for the failed one
+Each row SHALL show the ENS name and, when resolution succeeded, the resolved
+address in parentheses; when resolution failed, only the ENS name is shown.
+
+#### Scenario: Both names resolve
+
+- **WHEN** the agent starts and both ENS names resolve
+- **THEN** the Agent and Issuer rows show the name and resolved address
+
+#### Scenario: Resolution fails
+
+- **WHEN** an ENS name cannot be resolved
+- **THEN** the row shows the name without an address and startup continues
 
 ### Requirement: CLI entry point
 The agent SHALL provide a `demo-agent` CLI binary that starts the demo flow when invoked. No command-line arguments are required (all configuration via environment variables).
@@ -110,8 +196,28 @@ The agent SHALL provide a `demo-agent` CLI binary that starts the demo flow when
 - **THEN** the full demo flow executes: SKILL.md display → query → reasoning → artifact check → payment → attestation verification → summary
 
 ### Requirement: 9-phase interactive flow
-The agent SHALL execute the demo in 9 distinct phases, each labeled in the output (phase 0 through 8), with keypress-gated pauses at the end of each phase to let the presenter control pacing.
 
-#### Scenario: Phase labeling and pacing
+The agent SHALL run a startup note followed by eight labelled phases:
+
+1. Agent Startup
+2. Identity & Budget
+3. User Query
+4. AI Reasoning
+5. Payment ($0.01)
+6. Attestation Verification
+7. Budget Enforcement ($500)
+8. Transaction Summary
+
+The flow SHALL pause for Enter at the phase boundaries shown in `main` and at
+the summary's blockchain-event section.
+
+#### Scenario: Phase labels and pauses
+
 - **WHEN** the demo runs from start to finish
-- **THEN** each phase is clearly labeled (e.g., "## 1. Agent Startup") and the flow pauses at a "Press any key to continue" prompt before advancing to the next phase
+- **THEN** the eight phases appear in order with Enter gates at the documented
+  boundaries
+
+#### Scenario: Startup note
+
+- **WHEN** the CLI starts
+- **THEN** it prints the resource-server URL and pauses before Phase 1

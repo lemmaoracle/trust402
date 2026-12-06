@@ -1,4 +1,8 @@
-## ADDED Requirements
+## Purpose
+
+Defines the Circom circuit, trusted setup, verifier deployment, and registration scripts for the demo's financial-data attestation.
+
+## Requirements
 
 ### Requirement: Circom circuit for financial data attestation
 The system SHALL provide a Circom circuit that verifies a financial data attestation. The circuit SHALL be written in Circom (not raw Solidity) and compiled via `circom` + `snarkjs` to produce a Groth16 verifier Solidity contract. The circuit SHALL accept: (1) private input — field elements representing the financial data (reportId, company, period, revenue, profit), (2) public input — the claimed docHash. It SHALL verify that `hash(fields) == claimedDocHash`.

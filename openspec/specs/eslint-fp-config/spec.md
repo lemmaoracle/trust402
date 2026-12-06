@@ -1,4 +1,8 @@
-## ADDED Requirements
+## Purpose
+
+Defines the functional-programming ESLint configuration applied across the TypeScript workspace.
+
+## Requirements
 
 ### Requirement: ESLint flat config with FP strict enforcement
 The project SHALL contain an `eslint.config.js` at the workspace root that exports a flat config array with at least three configuration blocks: base TypeScript, test-file override, and CLI-file override.

@@ -1,20 +1,42 @@
-## ADDED Requirements
+## Purpose
+
+Defines the alternate-screen state blocks shown at key moments in the x402 demo so each state change can be read on camera.
+
+## Requirements
 
 ### Requirement: Alternate Screen Interaction Model
-Each highlighted state change block SHALL function as an alternate screen that pauses the demo flow using `waitForKeypress`. When the user presses Enter, the alternate screen is dismissed and the CLI resumes. Since the alternate screen already includes a keypress gate, any `waitForKeypress` call that would immediately follow the alternate screen in the original flow SHALL be removed to avoid a redundant double-pause.
 
-The following `waitForKeypress` calls SHALL be removed:
-- In `artifact.ts`, the `waitForKeypress("Continue to query")` at the end of `loadOrPromptArtifact` (since the "Agent Identity Completed" alternate screen replaces it as the transition point).
-- In `cli.ts`, the `waitForKeypress("Continue to second payment")` after Phase 6 attestation (since the "Proof of Solvency Submitted, Payment Completed" alternate screen replaces it).
-- In `cli.ts`, the `waitForKeypress("Continue to transaction summary")` after Phase 7 budget enforcement (since the "Proof Invalid, Payment Rejected" alternate screen replaces it).
+Each highlighted state change block SHALL function as a fullscreen alternate
+screen created with terminal-kit. The block SHALL take over the screen, render
+its title bar and table, and wait for Enter or `q` to dismiss. Ctrl-C SHALL exit
+with code 130.
 
-#### Scenario: Alternate screen dismisses with keypress, no duplicate pause
-- **WHEN** a highlighted state change alternate screen is displayed and the user presses Enter to dismiss it
-- **THEN** the demo flow continues immediately to the next phase without an additional `waitForKeypress` pause
+Because the alternate screen owns its own dismissal gate, any `waitForKeypress`
+call that would immediately follow the block SHALL be removed to avoid a
+redundant double pause. The following calls SHALL remain removed:
 
-#### Scenario: Other waitForKeypress calls remain untouched
-- **WHEN** a `waitForKeypress` call is not adjacent to a highlighted state change block
-- **THEN** that `waitForKeypress` call remains in place (e.g., Phase 1→2 transition, "Continue to AI reasoning", "Execute first payment", "Attempt second payment")
+- `waitForKeypress("Continue to query")` at the end of `loadOrPromptArtifact`;
+- `waitForKeypress("Continue to second payment")` after Phase 6 attestation;
+- `waitForKeypress("Continue to transaction summary")` after Phase 7 budget
+  enforcement.
+
+Other `waitForKeypress` calls that are not adjacent to a state block SHALL
+remain in place.
+
+#### Scenario: Alternate screen dismisses with Enter or q
+
+- **WHEN** a state change block is displayed and the user presses Enter or `q`
+- **THEN** the fullscreen screen closes and the CLI continues immediately
+
+#### Scenario: Ctrl-C exits from the alternate screen
+
+- **WHEN** the user presses Ctrl-C on a state block
+- **THEN** the fullscreen screen closes and the process exits with code 130
+
+#### Scenario: No duplicate pause
+
+- **WHEN** a state block replaces a phase transition
+- **THEN** the following phase starts without an additional `waitForKeypress`
 
 ### Requirement: Display Agent Identity Creation State
 The demo CLI SHALL display a highlighted alternate screen when the Agent Identity artifact is successfully generated and saved. The block SHALL be rendered inside `generateArtifact` in `artifact.ts`, immediately after `saveArtifact` succeeds and before returning the artifact.
@@ -98,18 +120,33 @@ The alternate screen SHALL end with a `waitForKeypress` prompt. The `waitForKeyp
 - **THEN** the `waitForKeypress("Continue to transaction summary")` remains in place (no alternate screen to replace it)
 
 ### Requirement: State Change Block Formatting
-All highlighted state change alternate screens SHALL use consistent formatting:
 
-- The title SHALL be rendered with a colored background (`chalk.bgMagenta.bold` or equivalent prominent color) and centered within a fixed-width bar.
-- The block SHALL have at least 2 spaces of horizontal padding on each side of the content.
-- The block SHALL have at least one blank line above and below the table content.
-- Table rows SHALL use `console.table` or a manually formatted key-value table with aligned columns.
-- Large string values (proofs, JSON objects) SHALL be truncated to a maximum of 120 characters with a "…" suffix when exceeding that length.
-- Each alternate screen SHALL end with a `waitForKeypress` prompt to dismiss the screen and return to the normal CLI flow.
+All highlighted state change blocks SHALL use consistent formatting:
+
+- the screen SHALL be fullscreen;
+- the title SHALL be rendered in a 60-column magenta title bar, centered, in
+  white bold;
+- the table SHALL use rounded light borders, bold labels, fit to the terminal
+  width, and wrap long content;
+- large string values (proofs, JSON objects) SHALL be truncated to 700
+  characters with a `…` suffix;
+- JSON keys in truncated values SHALL be dimmed;
+- the screen SHALL end with `<prompt> — Press Enter or 'q' to continue`, using
+  the default prompt `Press Enter to continue` when none is supplied;
+- the screen SHALL be dismissed with Enter or `q`.
 
 #### Scenario: Consistent formatting across all state blocks
-- **WHEN** any highlighted state change block is displayed
-- **THEN** the title uses the same background color and padding style
-- **THEN** the table content has consistent indentation and alignment
-- **THEN** any value exceeding 120 characters is truncated with "…"
-- **THEN** the block waits for keypress before returning to the CLI flow
+
+- **WHEN** any state block is displayed
+- **THEN** it uses the 60-column magenta title bar, the rounded table, and the
+  Enter/`q` prompt
+
+#### Scenario: Long values are truncated
+
+- **WHEN** a value exceeds 700 characters
+- **THEN** it is truncated to 700 characters plus `…`
+
+#### Scenario: Table wraps at the terminal width
+
+- **WHEN** the terminal is narrower than the content
+- **THEN** the table wraps content instead of overflowing
