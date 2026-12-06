@@ -30,7 +30,7 @@ import {
 } from "./swap/trading-api.js";
 import { runSwapScenario, type ExecutedSwap, type ScenarioBalances } from "./swap-scenario.js";
 import { shortAddr, usd } from "./swap-visuals.js";
-import { askYesNo, displayPhaseBanner, waitForKeypress } from "./tui.js";
+import { askYesNo, asyncSpinner, displayPhaseBanner, waitForKeypress } from "./tui.js";
 import { displaySwapSummary } from "./summary-swap.js";
 
 const fail = (message: string): never => {
@@ -249,26 +249,28 @@ const main = async (): Promise<void> => {
     if (submitted === undefined) {
       console.log(chalk.yellow("  ! Lemma proof submission unavailable"));
     } else {
-      console.log(chalk.dim("  Waiting for the Lemma settlement tx…"));
-      const settlementTx = await waitForSettlementTx(
-        createPublicClient({
-          chain: unichainSepolia,
-          transport: http(
-            process.env.UNICHAIN_SEPOLIA_RPC_URL ??
-              "https://sepolia.unichain.org",
+      console.log(`  vrf  ${submitted.verificationId}`);
+      const settlementTx = await asyncSpinner(
+        "Waiting for the Lemma settlement tx",
+        () =>
+          waitForSettlementTx(
+            createPublicClient({
+              chain: unichainSepolia,
+              transport: http(
+                process.env.UNICHAIN_SEPOLIA_RPC_URL ??
+                  "https://sepolia.unichain.org",
+              ),
+            }),
+            {
+              chainId: cfg.chainId,
+              verificationId: submitted.verificationId,
+            },
           ),
-        }),
-        {
-          chainId: cfg.chainId,
-          verificationId: submitted.verificationId,
-        },
       );
-      console.log(chalk.green("  ✓ Lemma proof settled on-chain"));
-      console.log(`    vrf  ${submitted.verificationId}`);
       console.log(
         settlementTx === undefined
-          ? chalk.yellow("    tx   not found within 60s")
-          : `    tx   ${unichainSepolia.blockExplorers.default.url}/tx/${settlementTx}`,
+          ? chalk.yellow("  ! tx not found within 60s")
+          : `  tx   ${unichainSepolia.blockExplorers.default.url}/tx/${settlementTx}`,
       );
     }
 
