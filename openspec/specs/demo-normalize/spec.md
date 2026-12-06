@@ -1,4 +1,8 @@
-## ADDED Requirements
+## Purpose
+
+Defines the WASM normalizer that converts financial data JSON into the field elements expected by the demo circuit.
+
+## Requirements
 
 ### Requirement: Financial data normalization to field elements
 The system SHALL expose a WASM-exported function that accepts a JSON string of financial data (reportId, company, period, revenue, profit) and returns an array of field elements suitable for ZK circuit input.

@@ -1,3 +1,9 @@
+## Purpose
+
+Defines the build and Foundry deployment flow for the role-spend-limit Groth16 verifier contract.
+
+## Requirements
+
 ### Requirement: Build script exports Solidity Verifier contract
 
 The circuit build script SHALL export a Solidity Verifier contract after generating the verification key. The Verifier contract SHALL be written to the build directory as `RoleSpendLimitVerifier.sol`.

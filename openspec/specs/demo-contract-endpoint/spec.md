@@ -1,3 +1,7 @@
+## Purpose
+
+Defines the high-value POST /contract endpoint used to demonstrate that the role-spend-limit proof enforces the agent's budget.
+
 ## Requirements
 
 ### Requirement: High-value contract endpoint

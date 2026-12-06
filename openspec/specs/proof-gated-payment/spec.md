@@ -1,33 +1,73 @@
+## Purpose
+
+Defines the buyer-side fetch wrapper that generates a role proof before every request and composes with x402 payment.
+
 ## Requirements
 
 ### Requirement: wrapFetchWithProof function
 
-The system SHALL provide a `wrapFetchWithProof` function that accepts a base `fetch`, an `IdentityArtifact`, a `PaymentGate`, and a `LemmaClient`, and returns a new `fetch`-compatible function that enforces the proof-before-payment protocol by generating a role proof (using the artifact's cached identity proof) before each request.
+The system SHALL provide `wrapFetchWithProof(baseFetch, artifact, gate,
+lemmaClient, options?)` in `@trust402/protocol`.
 
-#### Scenario: Successful proof-then-fetch with artifact
+`options` MAY be either a `WrapFetchWithProofOptions` with `chainId`,
+`onProofResult`, `webhookUrl`, `webhookApiKey`, `agentId`, and `attemptedSpend`,
+or a `WrapFetchWithProofConfig` with separate `proof` and `payment` options.
 
-- **WHEN** `wrapFetchWithProof(fetch, artifact, gate, lemmaClient)` is called and the returned fetch is invoked with a URL
-- **THEN** the function generates a role proof (π₂) via `witness(gate, artifact.commitOutput) → prove(role-spend-limit-v1)`, submits both proofs to the oracle, and calls the base fetch only after all steps succeed; no identity proof generation occurs; `spendLimit` is sourced from `artifact.commitOutput.normalized.financial.spendLimit`
+For every request, the wrapper SHALL:
 
-#### Scenario: Role proof generation failure blocks fetch
+1. call `proveRoleFromArtifact` with the proof options;
+2. invoke `onProofResult` with the `ProveRoleResult` when supplied;
+3. pass the request to the payment/base fetch.
 
-- **WHEN** the role proof generation fails during `wrapFetchWithProof`
-- **THEN** the function SHALL return `Promise.reject(new Error(...))` and no HTTP request SHALL be sent
+When `payment` supplies `getSigner`, the wrapper SHALL compose `payFetch` below
+the proof step, so a 402 challenge is paid only after the proof succeeds and the
+payment guards pass. Without a signer, the request passes through unpaid.
+
+A role proof failure SHALL reject the request before any base fetch or payment.
+An oracle submission failure SHALL NOT block the request.
+
+#### Scenario: Successful proof-then-fetch
+
+- **WHEN** the role proof succeeds
+- **THEN** `onProofResult` receives the result and the base fetch is called
+  with the original input and init
+
+#### Scenario: Role proof failure blocks fetch
+
+- **WHEN** the role proof cannot be generated
+- **THEN** the wrapper rejects and no HTTP request is sent
 
 #### Scenario: Oracle submission failure does not block fetch
 
-- **WHEN** proof generation succeeds but oracle submission fails during `wrapFetchWithProof`
-- **THEN** the function SHALL log a warning and proceed to call the base fetch, as the proofs themselves are valid regardless of oracle recording
+- **WHEN** proof generation succeeds but oracle submission fails
+- **THEN** the wrapper logs a warning and calls the base fetch
+
+#### Scenario: Proof callback
+
+- **WHEN** `onProofResult` is supplied
+- **THEN** it is invoked once with the role proof result before the fetch
+
+#### Scenario: Guarded payment configuration
+
+- **WHEN** `payment.getSigner` is supplied
+- **THEN** the wrapper composes `payFetch` with the configured API base, path
+  prefix, allowed payee, and amount cap
+
+#### Scenario: Payment without a signer
+
+- **WHEN** `payment.getSigner` is not supplied
+- **THEN** the wrapper does not sign and passes the response through
 
 #### Scenario: Preserves existing request init
 
-- **WHEN** `wrapFetchWithProof` is called and the returned fetch is invoked with a `RequestInit`
-- **THEN** the `RequestInit` SHALL be passed through unchanged to the base fetch
+- **WHEN** the returned fetch is invoked with a `RequestInit`
+- **THEN** the init is passed through unchanged to the base fetch
 
 #### Scenario: Composable with wrapFetchWithPayment
 
-- **WHEN** `wrapFetchWithProof` wraps a fetch that has already been wrapped by `wrapFetchWithPayment` from `@x402/fetch`
-- **THEN** the combined fetch SHALL first enforce role proof generation (via `wrapFetchWithProof`) and then handle x402 payment (via `wrapFetchWithPayment`), blocking unauthorized payments at the proof step
+- **WHEN** `wrapFetchWithProof` wraps a fetch that is already wrapped by
+  `@x402/fetch`'s `wrapFetchWithPayment`
+- **THEN** the proof is enforced before the external payment layer runs
 
 ### Requirement: Witness builder for role-spend-limit-v1
 
