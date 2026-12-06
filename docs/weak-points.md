@@ -1,130 +1,161 @@
-# Trust402 — 弱いところと正直な線引き
+# Trust402 — Weak points and the honest lines
 
-ZK を使う理由（why-zk-proofs）で主張していることと、今日の実装（`main` と
-`feat/proof-gated-swap-signer`）がどこまで本当かを実コードで照合した結果。
-「配線済み」「提出文で線を引く」「将来課題」の3つで整理する。
+A code-level check of how far today's implementation (`main`, including the
+merged `feat/proof-gated-swap-signer` work) actually matches what the
+"why ZK proofs" argument (why-zk-proofs) claims. Organized into three
+buckets: **wired**, **draw the line in the submission text**, and
+**future work**.
 
-読み方：**配線済み** はコードで示せる。**提出文で線を引く** は主張を弱めて正直に
-書く。**将来課題** は今回のスコープ外と明記する。
-
----
-
-## A. プライバシー・選択的開示
-
-### A1. 証明の生成が Lemma API 経由（witness がサーバへ送られる）★最重要
-- `prover.prove(client, { circuitId, witness })` は非公開入力をサービスに送る。
-  生成側では「何も明かさない」が崩れている。検証側の選択的開示は成立。
-- **提出文で線を引く / 将来課題**：「現行の prove は Lemma API 経由。署名者側で
-  snarkjs を回すローカル証明は未配線」。将来課題の筆頭。
-
-### A2. `credentialCommitmentPublic` が固定で証明同士がリンクできる
-- 同じエージェントの証明は同じ commitment を持つ。attestation を並べると追跡できる。
-- **提出文で線を引く / 将来課題**：「身元の詳細は出さない。ただし同一性のリンクは
-  可能。証明ごとの commitment 変換・回転は今後」。
-
-### A3. `intentHash` に salt が無いと総当たりで取引を照合できる
-- **配線済み（PR の更新分）**：`SwapIntent` に `salt` を追加し、ハッシュに混ぜた
-  （`randomIntentSalt` で 32 byte を自動生成）。低エントロピーなフィールドの
-  列挙は効かなくなる。ゲート側の一回性判定（B3）は salt を除いた
-  `hashSwapIntentFields` で行うので、再接続で salt が変わっても同じ取引は同じ id。
-
-### A4. 実効上限（gate の `maxSpend`）が公開入力
-- credential 側の `spendLimit` は非公開だが、ゲートの `maxSpend` は公開入力。
-- **Q&A の表現を直す**：「credential の上限は出さない。ゲートの上限は公開入力」。
+How to read: **Wired** can be shown in code. **Draw the line in the
+submission text** means weakening the claim and writing it honestly.
+**Future work** is stated explicitly as out of scope this time.
 
 ---
 
-## B. 執行の強さ
+## A. Privacy and selective disclosure
 
-### B1. ゲート・鍵・witness が同一プロセス
-- **提出文で線を引く**：「ゲートは署名者の手前に置く設計。強制力は署名者の分離度
-  に依存し、TEE・リモート署名者・HSM への分離は未実装」。
+### A1. Proof generation goes through the Lemma API (the witness is sent to the server) ★ most important
+- `prover.prove(client, { circuitId, witness })` sends the non-public inputs
+  to the service. On the generation side, "reveals nothing" does not hold.
+  Selective disclosure on the verification side does hold.
+- **Draw the line / future work**: "The current prove goes through the Lemma
+  API. Local proving with snarkjs on the signer side is not wired." The top
+  future-work item.
 
-### B2. credential lifecycle は swap circuit の外
-- `swap-intent-v5` は intent の validUntil / deadline を証明する。recipient は
-  intentHash の原像として署名ゲートが照合する。credential 自体の失効・有効期限は
-  回路入力に無い。
-- **配線済み**：署名ゲートの `verify` が `agent-identity-v1` の lifecycle
-  （未失効・期限内）を併せて確認する。身元の有効性は swap 証明とは別の証明が担う。
+### A2. `credentialCommitmentPublic` is fixed, so proofs are linkable
+- All proofs of the same agent carry the same commitment. Lining up
+  attestations makes them traceable.
+- **Draw the line / future work**: "Identity details are not revealed.
+  Linkability of the same identity is, however, possible. Per-proof
+  commitment transformation / rotation is future work."
 
-### B3. 累積上限と nonce の一回性
-- **配線済み**：署名者ラッパーの `replayGuard` に `approvedIntentGuard`（pre-tool
-  の exact intent + proof を消費）と `cumulativeGuard`（日次累積）を compose。
-  approval が無い・使い切った・USD が一致しない署名は fail-close。累積額は永続
-  ledger が判定する。`wrapSignerWithProofWithLedger` は後方互換のヘルパーとして残る
-  が、pre-tool 経路では使わない。
+### A3. Without a salt in `intentHash`, trades can be matched by brute force
+- **Wired (updated in the swap-gate PRs)**: added `salt` to `SwapIntent` and
+  mixed it into the hash (`randomIntentSalt` auto-generates 32 bytes).
+  Enumerating the low-entropy fields no longer works. The gate's one-time-use
+  check (B3) uses `hashSwapIntentFields`, which excludes the salt, so the
+  same trade keeps the same id even if the salt changes on a reconnect.
 
-### B4. USD 換算は回路外・`attemptedSpend` は自己申告
-- **配線済み（PR の更新分）**：`confirmUsd` を追加。verify の後・署名の前に、ゲートが
-  quote から再計算した USD を intent の `usdAmount` と照合し、不一致は
-  `USD_MISMATCH`。回路が保証するのは「申告額が上限以下」まで。
-- **Q&A の表現**：「回路は申告額の上限充足を判定し、換算の正しさはゲートの照合が担保する」。
-
-### B5. フック層は proof checkpoint、強制力の土台は署名ゲート
-- `PreToolUse`（Claude Code）と `tool.execute.before`（OpenCode）は、ツール実行前に
-  args から取引を読み、quote で USD を固定して `swap-intent-v5` を prove / verify し、
-  intent・proof・nonce を承認台帳へ記録する。拒否ならツールは実行されない。
-- フックは USD・期限・recipient・累積予算を事前判定しない。proof が作れるかで
-  allow / deny を決め、上限超過は circuit assertion で `PROOF_FAILED` になる。状態を持つ累積予算、replay、recipient、expiry は署名ゲートが強制する。
-- フックは暗号学的な強制点ではない。harness がフックを呼ばない構成、matcher から
-  外れたツール名、エージェントがフック設定を変えられる環境では効かない。強制力の土台は、
-  鍵の内側にある署名ゲート（`wrapSignerWithProof` の proof・recipient・`confirmUsd`）
-  に置く。
-- 鍵はゲート入りツールの内側にだけ置き、フックには置かない。フックの設定と承認台帳は
-  trusted policy inputs なので、エージェントが書けるプロジェクト内に置かない
-  （例：`~/.config/trust402` と `~/.local/state/trust402`）。
-- ファイル台帳はディレクトリ `0700`・ファイル `0600` だが、同一ユーザーでファイル
-  システムを自由に触れるエージェントには境界にならない。別ユーザー／プロセスの分離が
-  必要。台帳の read-modify-write もプロセス間ロックが無いので、同時実行するなら
-  1エージェント1ゲートか DB に置き換える。
-- フックが見るのは実行前のツール引数まで。quote の再取得と USD の最終確認は署名ゲートの
-  `confirmUsd` が担う。
+### A4. The effective limit (the gate's `maxSpend`) is a public input
+- The credential's `spendLimit` is private, but the gate's `maxSpend` is a
+  public input.
+- **Fix the Q&A wording**: "The credential's limit is not revealed. The
+  gate's limit is a public input."
 
 ---
 
-## C. 発行と信頼
+## B. Enforcement strength
 
-### C1. credential の発行真正性は回路の外
-- **配線済み（PR の更新分）**：`registeredCommitment`（または `registeredCommitments`）
-  を渡すと、ゲートが intent に紐づく commitment を pin した値と照合し、不一致は
-  fail-close。自己発行の credential は通らない。
-- **残る線**：pin する値の出所（レジストリ）は demo が供給する。上流の発行者署名
-  検証まではスコープ外と明記。
+### B1. Gate, key, and witness live in the same process
+- **Draw the line**: "The gate is designed to sit in front of the signer.
+  Enforcement strength depends on how far the signer is separated;
+  separation into a TEE, a remote signer, or an HSM is not implemented."
 
-### C2. `swap-intent-v5` の trusted setup と verifier
-- **提出文で線を引く**：「デモ用の setup ceremony（単独 contribute）。
-  本番は複数参加の ceremony と別の vkey を使用」。
-- **将来**：`@lemmaoracle/cauldron` を使えば TEE 上で setup を実行できる。
-  今回は未実施で、現在の vkey は demo 用のまま。
-- **現状**：v5 は Lemma に IPFS artifact 付きで登録済み。Unichain Sepolia の
-  verifier は `0xC1a0618766238B4f4A3adB58cEBe71bFB4533430` にデプロイ済み。
-  demo は proof の public binding もローカル確認する。
+### B2. The credential lifecycle is outside the swap circuit
+- `swap-intent-v5` proves the intent's validUntil / deadline. The recipient
+  is checked by the signer gate as part of the intentHash preimage. The
+  credential's own revocation and expiry are not circuit inputs.
+- **Wired**: the signer gate's `verify` also checks the `agent-identity-v1`
+  lifecycle (not revoked, within expiry) alongside. Identity validity is
+  carried by a separate proof from the swap proof.
 
-### C3. 実行時の Lemma / IPFS 依存（A1 と同根）
-- **提出文で線を引く / 将来課題**：circuit metadata は Lemma API、wasm/zkey は
-  IPFS から取得し、Groth16 の計算自体は snarkjs でローカル実行する。初回は
-  artifact 取得にネットワークが必要。
-- attestation 提出と `@lemmaoracle/verify` のローカル検証は標準フロー未配線。
+### B3. Cumulative limit and nonce one-time use
+- **Wired**: the signer wrapper's `replayGuard` composes
+  `approvedIntentGuard` (consumes the pre-tool exact intent + proof) and
+  `cumulativeGuard` (daily cumulative). A signature with no approval, an
+  exhausted approval, or a USD mismatch fails closed. The cumulative amount
+  is judged by the persistent ledger. `wrapSignerWithProofWithLedger`
+  remains as a backward-compatible helper but is not used on the pre-tool
+  path.
+
+### B4. USD conversion is outside the circuit; `attemptedSpend` is self-declared
+- **Wired (updated in the swap-gate PRs)**: added `confirmUsd`. After verify
+  and before signing, the gate re-computes the USD amount from the quote and
+  checks it against the intent's `usdAmount`; a mismatch is `USD_MISMATCH`.
+  What the circuit guarantees is only that the declared amount is at or
+  under the limit.
+- **Q&A wording**: "The circuit judges that the declared amount satisfies
+  the limit; the correctness of the conversion is guaranteed by the gate's
+  re-check."
+
+### B5. The hook layer is a proof checkpoint; the enforcement base is the signer gate
+- `PreToolUse` (Claude Code) and `tool.execute.before` (OpenCode) read the
+  trade from the tool args before execution, fix the USD amount from the
+  quote, prove / verify `swap-intent-v5`, and record the intent, proof, and
+  nonce in the approval ledger. On denial, the tool is not executed.
+- The hook does not pre-judge USD, expiry, recipient, or cumulative budget.
+  It decides allow / deny by whether a proof can be formed; over-limit
+  attempts fail as `PROOF_FAILED` on the circuit assertion. The stateful
+  cumulative budget, replay, recipient, and expiry are enforced by the
+  signer gate.
+- The hook is not a cryptographic enforcement point. It does not work in
+  setups where the harness never calls the hook, where the tool name falls
+  outside the matcher, or where the agent can change the hook configuration.
+  The enforcement base sits in the signer gate inside the key
+  (`wrapSignerWithProof`'s proof, recipient, and `confirmUsd`).
+- The key lives only inside the gated tool, never in the hook. The hook
+  configuration and the approval ledger are trusted policy inputs, so they
+  are not placed inside the agent-writable project (e.g.
+  `~/.config/trust402` and `~/.local/state/trust402`).
+- The file ledger uses `0700` directories and `0600` files, but that is no
+  boundary against an agent that can freely touch the filesystem as the same
+  user. Separation by user / process is required. The ledger's
+  read-modify-write also has no inter-process lock, so for concurrent
+  execution, use one gate per agent or replace it with a DB.
+- The hook sees only the tool arguments before execution. Re-fetching the
+  quote and the final USD confirmation are the signer gate's `confirmUsd`.
 
 ---
 
-## まとめ：優先順位
+## C. Issuance and trust
 
-配線済み（この PR で実装・テスト）：
-- B3 一回性（`replayGuard`）と累積上限（台帳）
-- B4 quote からの USD 再計算（`confirmUsd`）
-- C1 登録済み commitment の pin（`registeredCommitment`）
-- A3 intent ハッシュの salt
-- フック層（Claude Code `PreToolUse` / OpenCode `tool.execute.before`）とファイル承認台帳
+### C1. Credential issuance authenticity is outside the circuit
+- **Wired (updated in the swap-gate PRs)**: when `registeredCommitment` (or
+  `registeredCommitments`) is supplied, the gate checks the commitment bound
+  to the intent against the pinned value; a mismatch fails closed.
+  Self-issued credentials do not pass.
+- **Remaining line**: the source of the pinned values (the registry) is
+  supplied by the demo. Verification of the upstream issuer's signature is
+  stated as out of scope.
 
-demo 側で配線する（本 PR の範囲外・次の一手）：
-- B2 identity 証明の有効性を demo の verify に併用
-- B3 台帳の永続化（`ledgerStore` の注入）
-- C1 レジストリの供給
+### C2. The `swap-intent-v5` trusted setup and verifier
+- **Draw the line**: "A demo setup ceremony (single contributor). Production
+  would use a multi-party ceremony and a different vkey."
+- **Future**: `@lemmaoracle/cauldron` can run the setup inside a TEE. Not
+  done this time; the current vkey remains the demo one.
+- **Current state**: v5 is registered on Lemma with IPFS artifacts. The
+  Unichain Sepolia verifier is deployed at
+  `0xC1a0618766238B4f4A3adB58cEBe71bFB4533430`. The demo also checks the
+  proof's public binding locally.
 
-提出文・README で線を引く：
-- A1/C3 prove は Lemma API 経由（ローカル証明は今後）
-- B1 ゲートと鍵が同一プロセス（分離は今後）
-- B5 フックは意味の層の点検口。強制力の土台は署名ゲートで、設定と承認台帳は
-  エージェントが書けない場所に置く
-- A2 のリンク可能性、A4 上限の公開範囲、C2 デモ用 ceremony
+### C3. Runtime dependence on Lemma / IPFS (same root as A1)
+- **Draw the line / future work**: circuit metadata comes from the Lemma API
+  and the wasm/zkey from IPFS; the Groth16 computation itself runs locally
+  with snarkjs. The first run needs the network to fetch the artifacts.
+- Attestation submission and local verification with `@lemmaoracle/verify`
+  are not wired into the standard flow.
+
+---
+
+## Summary: priorities
+
+Wired (implemented and tested in the swap-gate PRs):
+- B3 one-time use (`replayGuard`) and cumulative limit (ledger)
+- B4 USD re-computation from the quote (`confirmUsd`)
+- C1 pinning of registered commitments (`registeredCommitment`)
+- A3 salt in the intent hash
+- The hook layer (Claude Code `PreToolUse` / OpenCode `tool.execute.before`)
+  and the file-backed approval ledger
+
+To wire on the demo side (outside those PRs' scope; the next step):
+- B2 use the identity proof's validity alongside the demo's verify
+- B3 ledger persistence (injecting `ledgerStore`)
+- C1 supplying the registry
+
+Draw the line in the submission text and README:
+- A1/C3 prove goes through the Lemma API (local proving is future work)
+- B1 gate and key in the same process (separation is future work)
+- B5 the hook layer is a checkpoint; the enforcement base is the signer
+  gate, and the hook config and approval ledger live where the agent cannot
+  write
+- A2 linkability, A4 the public range of the limit, C2 the demo ceremony
