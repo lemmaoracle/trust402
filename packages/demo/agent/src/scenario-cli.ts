@@ -320,9 +320,11 @@ const main = async (): Promise<void> => {
       console.log(chalk.yellow("  ! Lemma proof submission unavailable"));
       return;
     }
-    console.log(`  vrf  ${vrfId}`);
-    const settlementTx = await asyncSpinner(
-      "Waiting for the Lemma settlement tx",
+    console.log("");
+    console.log(chalk.dim(`  ── Lemma verification ${"─".repeat(38)}`));
+    console.log(`  ${chalk.dim("•")} Verification ID   ${vrfId}`);
+    await asyncSpinner(
+      "Verification tx",
       () =>
         waitForSettlementTx(
           createPublicClient({
@@ -337,11 +339,13 @@ const main = async (): Promise<void> => {
             verificationId: vrfId,
           },
         ),
-    );
-    console.log(
-      settlementTx === undefined
-        ? chalk.yellow("  ! tx not found within 60s")
-        : `  tx   ${unichainSepolia.blockExplorers.default.url}/tx/${settlementTx}`,
+      (settlementTx) =>
+        settlementTx === undefined
+          ? { text: "Verification tx   not found within 60s", ok: false }
+          : {
+              text: `Verification tx   ${unichainSepolia.blockExplorers.default.url}/tx/${settlementTx}`,
+              ok: true,
+            },
     );
   };
 

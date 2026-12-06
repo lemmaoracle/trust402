@@ -188,6 +188,7 @@ export const printStateChange = async (
 export const asyncSpinner = async <T>(
   label: string,
   operation: () => Promise<T>,
+  done?: (result: T) => Readonly<{ text: string; ok: boolean }>,
 ): Promise<T> => {
   let frameIndex = 0;
 
@@ -202,7 +203,9 @@ export const asyncSpinner = async <T>(
 
   const cleanup = (result: T): T => {
     clearInterval(interval);
-    process.stdout.write(`\r  ${chalk.green("✓")} ${label}\n`);
+    const final = done?.(result);
+    const glyph = final === undefined || final.ok ? chalk.green("✓") : chalk.yellow("!");
+    process.stdout.write(`\r  ${glyph} ${final?.text ?? label}\n`);
     return result;
   };
 
