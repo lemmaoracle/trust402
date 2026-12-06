@@ -32,6 +32,8 @@ export type ExecutedSwap = Readonly<{
   stage?: string;
   reason?: string;
   txHash?: string;
+  /** Lemma verificationId, shown after the swap in Phase 6. */
+  vrfId?: string;
   intentHash: string;
   usdAmount: string;
   quoteOut: string;
@@ -53,6 +55,11 @@ export type ScenarioDeps = Readonly<{
   hold: (prompt: string) => Promise<void>;
   /** TUI consent gate; the caller supplies auto-yes for dry rehearsal. */
   confirm: (prompt: string) => Promise<boolean>;
+  /**
+   * Phase 6 second half: show the vrf and wait for the settlement tx.
+   * Called after the swap result is on screen, before Phase 7.
+   */
+  showSettlement: (vrfId: string | undefined) => Promise<void>;
 }>;
 
 export const fmtDeadline = (unix: number): string =>
@@ -138,8 +145,8 @@ const runSuccess = async (
   displayPhaseBanner("Phase 5: <UNISWAP> Quote & Intent", "cyan");
   const trade = await deps.trade(spendUsd, { showCard: true });
 
-  // Phase 6 — the gate, then the checks lighting up.
-  displayPhaseBanner("Phase 6: <PROOF> Gate → Sign → Swap", "greenBright");
+  // Phase 6 — the gate, then the checks lighting up. The banner was shown
+  // before the proof spinner (inside the trade's intent-ready hook).
   await gateVerdict(
     trade.ok,
     trade.ok ? `intent-bound proof · ${usd(Number(trade.usdAmount))} ≤ ${usd(capCents)}` : (trade.reason ?? "rejected"),
@@ -154,6 +161,9 @@ const runSuccess = async (
 
   if (trade.ok && trade.txHash !== undefined) {
     console.log(chalk.green(`  tx ${shortAddr(trade.txHash)} — success`));
+  }
+  if (trade.ok) {
+    await deps.showSettlement(trade.vrfId);
   }
   await p.hold("Continue");
   return { approved: true, trade };

@@ -131,12 +131,7 @@ export const createDemoPreToolGate = (
         // Start the Lemma submission but do not block the swap on it. The
         // proof is already verified locally; this only records/attests it.
         pendingSubmission = deps.submitProof(proof).then(
-          (submitted) => {
-            console.log(
-              `  Lemma proof ${submitted.status} · ${submitted.verificationId}`,
-            );
-            return submitted;
-          },
+          (submitted) => submitted,
           (error: unknown) => {
             console.log(
               `  Lemma proof submit failed: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`,
