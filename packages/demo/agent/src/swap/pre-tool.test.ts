@@ -55,7 +55,7 @@ const artifact = {
   credential: {},
 } as unknown as IdentityArtifact;
 
-const setup = (quoteAmount: string) => {
+const setup = (quoteAmount: string, onIntentReady?: () => void) => {
   mocks.quote.mockResolvedValue(quoteBody(quoteAmount));
   const approvals = createInMemoryApprovalLedger();
   const submitProof = vi.fn(() =>
@@ -69,6 +69,7 @@ const setup = (quoteAmount: string) => {
     lemmaClient: {} as never,
     approvals,
     submitProof,
+    onIntentReady,
   });
   return { gate, approvals, submitProof };
 };
@@ -82,16 +83,23 @@ beforeEach(() => {
 
 describe("demo pre-tool gate", () => {
   it("records the exact intent and proof for the signer", async () => {
+    const order: string[] = [];
     mocks.proveSwap.mockImplementation(
       async (
         _options: unknown,
         intent: Readonly<{ usdAmount: string }>,
-      ) => ({
-        intentHash: hashSwapIntent(intent as never),
-        proof: { proof: "proof", inputs: ["1"] },
-      }),
+      ) => {
+        order.push("prove");
+        return {
+          intentHash: hashSwapIntent(intent as never),
+          proof: { proof: "proof", inputs: ["1"] },
+        };
+      },
     );
-    const { gate, approvals, submitProof } = setup("8100000");
+    const onIntentReady = vi.fn(() => {
+      order.push("card");
+    });
+    const { gate, approvals, submitProof } = setup("8100000", onIntentReady);
 
     const decision = await gate.evaluateSwapToolCall({
       tool: "mcp__uniswap__swap",
@@ -109,6 +117,7 @@ describe("demo pre-tool gate", () => {
       status: "verified",
       verificationId: "vrf_1",
     });
+    expect(order).toEqual(["card", "prove"]);
     expect(mocks.verifyProof).toHaveBeenCalledWith(
       expect.objectContaining({ gate: { role: "purchaser", maxSpend: 5000 } }),
       expect.objectContaining({ usdAmount: "810" }),

@@ -28,8 +28,13 @@ import {
   WETH_UNICHAIN_SEPOLIA,
   USDC_UNICHAIN_SEPOLIA,
 } from "./swap/trading-api.js";
-import { runSwapScenario, type ExecutedSwap, type ScenarioBalances } from "./swap-scenario.js";
-import { shortAddr, usd } from "./swap-visuals.js";
+import {
+  fmtDeadline,
+  runSwapScenario,
+  type ExecutedSwap,
+  type ScenarioBalances,
+} from "./swap-scenario.js";
+import { quoteCard, shortAddr, usd } from "./swap-visuals.js";
 import { askYesNo, asyncSpinner, displayPhaseBanner, waitForKeypress } from "./tui.js";
 import { displaySwapSummary } from "./summary-swap.js";
 
@@ -121,6 +126,33 @@ const main = async (): Promise<void> => {
   const approvals = fileApprovalLedger(
     path.join(REPO, ".swap", "approvals.json"),
   );
+
+  // Phase 5 shows the card as soon as the gate has fixed the intent; the
+  // pre-tool hook calls this before it generates the proof. Phase 7 passes
+  // showCard: false so the refusal keeps its own visual.
+  let showIntentCard = false;
+  const showCardFor = async (
+    input: Readonly<{
+      quoteOut: string;
+      usdAmount: string;
+      recipient: string;
+      validUntil: number;
+      intentHash: string;
+    }>,
+  ): Promise<void> => {
+    quoteCard({
+      pair: "WETH → USDC",
+      sell: "treasury WETH",
+      quoteOut: input.quoteOut,
+      usdAmount: usd(Number(input.usdAmount)),
+      usdCap: usd(CAP_CENTS),
+      recipient: input.recipient,
+      deadline: fmtDeadline(input.validUntil),
+      intentHash: input.intentHash,
+    });
+    await holdForCamera("Continue to the proof gate");
+  };
+
   const preTool =
     DRY || liveArtifact === undefined
       ? undefined
@@ -131,6 +163,16 @@ const main = async (): Promise<void> => {
           gate,
           lemmaClient: lemma!,
           approvals,
+          onIntentReady: async (intent, intentHash) => {
+            if (!showIntentCard) return;
+            await showCardFor({
+              quoteOut: `${(Number(intent.minAmountOut) / 1e6).toFixed(2)} USDC`,
+              usdAmount: intent.usdAmount,
+              recipient: intent.recipient,
+              validUntil: intent.validUntil,
+              intentHash,
+            });
+          },
           submitProof: (proof) =>
             submitSwapProof(
               lemma!,
@@ -141,15 +183,28 @@ const main = async (): Promise<void> => {
         });
 
   // One trade, real or simulated.
-  const trade = async (usdCents: number): Promise<ExecutedSwap> => {
+  const trade = async (
+    usdCents: number,
+    options: Readonly<{ showCard?: boolean }> = {},
+  ): Promise<ExecutedSwap> => {
+    showIntentCard = options.showCard === true;
     const amountIn = usdCents >= CAP_CENTS ? WETH_OVER : WETH_SUCCESS;
     if (DRY || liveArtifact === undefined) {
-      const out = (BigInt(usdCents) * 10_000n).toString(); // USDC base units
       const now = Math.floor(Date.now() / 1000);
       const over = usdCents > CAP_CENTS;
+      const intentHash = `0x${(usdCents.toString(16)).padStart(8, "0")}${"ab".repeat(28)}`;
+      if (options.showCard === true) {
+        await showCardFor({
+          quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
+          usdAmount: String(usdCents),
+          recipient: account.address,
+          validUntil: now + 30,
+          intentHash,
+        });
+      }
       return {
         ok: !over,
-        intentHash: `0x${(usdCents.toString(16)).padStart(8, "0")}${"ab".repeat(28)}`,
+        intentHash,
         usdAmount: String(usdCents),
         quoteOut: `${(usdCents / 100).toFixed(2)} USDC`,
         recipient: account.address,
