@@ -1,5 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
-import { agentThinking, bar, budgetLine, refusalCard, shortAddr, usd } from "./swap-visuals.js";
+import {
+  agentThinking,
+  bar,
+  budgetLine,
+  compactUrl,
+  refusalCard,
+  shortAddr,
+  usd,
+} from "./swap-visuals.js";
 import { PACING, ms, scaleFor } from "./pacing.js";
 import { refusalMessage } from "./scenario.js";
 
@@ -25,6 +33,20 @@ describe("show visuals", () => {
   it("formats USD cents", () => {
     expect(usd(810)).toBe("$8.10");
     expect(usd(6200)).toBe("$62.00");
+  });
+
+  it("drops the URL scheme and fits a long tx link to the width", () => {
+    const url =
+      "https://sepolia.uniscan.xyz/tx/0xe5cbbce00dab5d784cc8a7b94b3780ef07b8e61d1b98924081bcfba74a89f2f1";
+    expect(compactUrl(url, 200)).toBe(url.replace("https://", ""));
+    const fitted = compactUrl(url, 40);
+    expect(fitted.length).toBeLessThanOrEqual(40);
+    expect(fitted.startsWith("sepolia.uniscan.xyz/tx/0x")).toBe(true);
+    expect(fitted.endsWith("…")).toBe(true);
+  });
+
+  it("leaves a short URL alone after dropping the scheme", () => {
+    expect(compactUrl("https://example.com/a", 40)).toBe("example.com/a");
   });
 
   it("refusal message maps the cap codes to the soft ask-back", () => {
