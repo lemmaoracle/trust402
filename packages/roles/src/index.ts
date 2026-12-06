@@ -175,7 +175,7 @@ export type {
   SwapIntentWitness,
 } from "./swap-intent.js";
 
-/** Prove a swap intent with swap-intent-v4 (same Lemma client as prove()). */
+/** Prove a swap intent with swap-intent-v5 (same Lemma client as prove()). */
 export const proveSwapIntent = (
   client: LemmaClient,
   circuitWitness: import("./swap-intent.js").SwapIntentWitness,

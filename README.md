@@ -128,7 +128,7 @@ Before returning any signature, the gate:
 1. resolves the **swap intent** for the request and checks it is the proven one
    (normalized keccak hash match), not expired, recipient is the agent's own
    wallet, and `usdAmount <= usdLimit`;
-2. verifies the `swap-intent-v4` proof bound to that intent hash.
+2. verifies the `swap-intent-v5` proof bound to that intent hash.
 
 Anything else (mismatch, expiry, wrong recipient, over limit, failed proof, or
 no intent) fails closed: no signature is produced.
@@ -146,24 +146,28 @@ shapes, so binding to the intent hash is the one gate that works for both.
 |---|---|---|
 | `agent-identity-v1` | `@trust402/identity` | Proves credential validity (not expired, not revoked) |
 | `role-spend-limit-v1` | `@trust402/roles` | Proves agent role + spend limit satisfy payment gate |
-| `swap-intent-v4` | `@trust402/roles` | Proves role + USD ceiling + recipient/expiry, bound to a public swap intent hash |
+| `swap-intent-v5` | `@trust402/roles` | Proves role + USD ceiling + expiry, bound to a public swap intent hash (recipient checked against the intent) |
 
 All use Groth16 with BN254. Poseidon hash inside the circuit; SHA-256 with top-nibble masking outside.
 
-`swap-intent-v4` (`packages/roles/circuits/src/swap-intent.circom`) takes the
+`swap-intent-v5` (`packages/roles/circuits/src/swap-intent.circom`) takes the
 swap intent hash as a **public input** and binds it to a private
 `attemptedSpend` (the quote-time USD amount) via
 `Poseidon4(intentHash, attemptedSpend, intentSalt, nowSec) === intentBinding`.
 Because `intentHash` is public and passed through unchanged, a verifier can
 reject a proof presented with a different intent hash than the one it proved —
-a proof for one trade cannot be reused for another. v3 also constrains
-`recipient === agentAddress` and `validUntil`/`deadline >= nowSec`. Build it
-from `packages/roles/circuits` with `pnpm build:swap-intent` after
-`pnpm build` (the role-spend-limit build creates the shared ptau).
+a proof for one trade cannot be reused for another. v5 also constrains
+`validUntil`/`deadline >= nowSec`. The recipient is not a separate signal: it
+is committed to by `intentHash`, and the verifier checks
+`intent.recipient === agentAddress` against the intent preimage. This keeps
+the circuit at 10 public signals, the maximum `LemmaProofSettlement` supports
+on-chain. Build it from `packages/roles/circuits` with
+`pnpm build:swap-intent` after `pnpm build` (the role-spend-limit build
+creates the shared ptau).
 
-The current v4 metadata is registered on Lemma with IPFS artifacts and the
-Unichain Sepolia verifier `0x84Cb8b8ae4f76389a2A806aB3fDC30F74Ae0fa34`
-(deployment tx `0xdfb086362ca30a74d9a0da17b3b77ad61553095cc6d486d9f62b621f0f9c1901`).
+The current v5 metadata is registered on Lemma with IPFS artifacts and the
+Unichain Sepolia verifier `0xC1a0618766238B4f4A3adB58cEBe71bFB4533430`
+(deployment tx `0x22257e6650df470c90e2bac3dbb46233561e72b447d673d4232ccf9a84fbdef3`).
 The demo verifies the proof's public binding locally, and the signer gate
 remains the enforcement boundary.
 
@@ -185,7 +189,7 @@ and the wallet key stays inside the gated tool — never in the hook.
   It does not pre-deny based on USD, expiry, recipient, or cumulative budget:
   an over-limit trade reaches the prover and fails on the circuit constraint.
 - When the proof succeeds, the demo submits it through `proofs.submit` with
-  `circuitId: swap-intent-v4` and the Unichain Sepolia chain ID (`1301`).
+  `circuitId: swap-intent-v5` and the Unichain Sepolia chain ID (`1301`).
 - `@trust402/tool-gate` adapts the core to Claude Code `PreToolUse` and OpenCode
   `tool.execute.before`, and provides a file-backed approval ledger for the
   cross-process case.
@@ -221,7 +225,7 @@ explicitly out of scope. In short:
   private.
 - **Proofs for the same agent share one credential commitment**, so they are
   linkable from attestations.
-- **The `swap-intent-v4` trusted setup is a single-contributor demo setup**, not
+- **The `swap-intent-v5` trusted setup is a single-contributor demo setup**, not
   a production ceremony. `@lemmaoracle/cauldron` can run the setup in a TEE;
   that migration is future work and has not been executed here.
 
@@ -291,7 +295,7 @@ generation fails before any signature. Tune pacing via
 `packages/demo/agent/src/pacing.ts` (`DEMO_PACE` scales all waits).
 
 `run-swap` runs a single swap live: `/check_approval` → `/quote` → intent →
-local `swap-intent-v4` proof → approval ledger → signer gate → sign → `/swap` →
+local `swap-intent-v5` proof → approval ledger → signer gate → sign → `/swap` →
 send. A trade over the mandate reaches the local prover and fails the circuit
 constraint (`PROOF_FAILED`), so no approval is recorded and the signer refuses.
 
@@ -301,7 +305,7 @@ This repository already contained the x402 trust layer (`@trust402/roles`,
 `@trust402/identity`, `@trust402/protocol`, `@trust402/demo`). The work done for
 ETHGlobal Agentic Markets — Continuity Track is the **Uniswap gate added on top**:
 the `swap-intent` code (`packages/protocol/src/swap-intent*.ts`,
-`wrap-signer-with-proof.ts`), the `swap-intent-v4` circuit
+`wrap-signer-with-proof.ts`), the `swap-intent-v5` circuit
 (`packages/roles/circuits/src/swap-intent.circom`, `packages/roles/src/swap-intent.ts`),
 and the demo swap wiring (`packages/demo/agent/src/swap`, `scenario.ts`). These
 land in the commits from "add swap intent and proof-gated signer" onward; `git log`

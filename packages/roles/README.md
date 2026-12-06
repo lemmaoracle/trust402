@@ -167,7 +167,7 @@ pnpm test
 # Type-check
 pnpm type-check
 
-# Build swap-intent-v4 (requires circom and the role-spend-limit ptau)
+# Build swap-intent-v5 (requires circom and the role-spend-limit ptau)
 cd circuits && pnpm build:swap-intent
 ```
 
@@ -183,18 +183,19 @@ export PINATA_SECRET_API_KEY=your-pinata-secret
 # Register role-spend-limit-v1
 pnpm register
 
-# Deploy and register swap-intent-v4 (Unichain Sepolia)
+# Deploy and register swap-intent-v5 (Unichain Sepolia)
 export AGENT_PRIVATE_KEY=0x...
 cd circuits
-forge script script/DeploySwapIntentV4.s.sol --rpc-url unichain_sepolia --broadcast
+forge script script/DeploySwapIntentV5.s.sol --rpc-url unichain_sepolia --broadcast
 # Copy the deployed address, then:
-export SWAP_INTENT_V4_VERIFIER_ADDRESS=0x...
-pnpm --filter @trust402/roles register:swap-intent-v4
+export SWAP_INTENT_V5_VERIFIER_ADDRESS=0x...
+pnpm --filter @trust402/roles register:swap-intent-v5
 ```
 
-If Pinata is unavailable, `SWAP_INTENT_V4_WASM_URL` and
-`SWAP_INTENT_V4_ZKEY_URL` may point at an HTTPS mirror; registration then uses
-`type: "https"` instead of uploading to IPFS.
+If Pinata is unavailable, `SWAP_INTENT_V5_WASM_URL`,
+`SWAP_INTENT_V5_ZKEY_URL`, and `SWAP_INTENT_V5_VKEY_URL` may point at an HTTPS
+mirror; registration then uses `type: "https"` instead of uploading to IPFS.
+The vkey is required for off-chain verification (`proofs.submit`).
 
 ## Requirements
 

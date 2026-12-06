@@ -82,7 +82,6 @@ describe("swapIntentWitness", () => {
         intentHash: INTENT_HASH,
         attemptedSpendUsd: 800,
         intentSalt: INTENT_SALT,
-        recipient: AGENT,
         validUntil: NOW + 60,
         deadline: NOW + 60,
       },
@@ -103,12 +102,11 @@ describe("swapIntentWitness", () => {
     );
     expect(w.requiredRoleHash).toBe(w.roleHash);
     expect(w.agentAddress).toBe(BigInt(AGENT).toString());
-    expect(w.recipient).toBe(w.agentAddress);
     expect(w.validUntil).toBe(String(NOW + 60));
     expect(w.deadline).toBe(String(NOW + 60));
   });
 
   it("exposes the circuit id", () => {
-    expect(SWAP_INTENT_CIRCUIT_ID).toBe("swap-intent-v4");
+    expect(SWAP_INTENT_CIRCUIT_ID).toBe("swap-intent-v5");
   });
 });

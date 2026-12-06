@@ -127,7 +127,7 @@ export const fileRegistry = (
   };
 };
 
-// ── Proof (swap-intent-v4) ─────────────────────────────────────────────
+// ── Proof (swap-intent-v5) ─────────────────────────────────────────────
 
 export type SwapProofResult = Readonly<{
   intent: SwapIntent;
@@ -141,7 +141,7 @@ export type SwapProofOptions = Readonly<{
   gate: PaymentGate;
   /** Random per-intent salt given to the circuit. */
   intentSalt: string;
-  /** The wallet the recipient must equal (public circuit input). */
+  /** The wallet the intent recipient must equal (checked against the bound intent). */
   agentAddress: string;
 }>;
 
@@ -165,7 +165,6 @@ export const proveSwap = (
       intentHash: hashOfIntent(intent),
       attemptedSpendUsd: Number(intent.usdAmount),
       intentSalt: options.intentSalt,
-      recipient: intent.recipient,
       validUntil: intent.validUntil,
       deadline: intent.deadline,
     },
@@ -198,7 +197,7 @@ export const submitSwapProof = (
     chainId,
   });
 
-/** The public inputs of a swap-intent-v4 proof, in circuit order. */
+/** The public inputs of a swap-intent-v5 proof, in circuit order. */
 export type SwapProofPublicInputs = Readonly<{
   requiredRoleHash: string;
   maxSpend: string;
@@ -208,7 +207,6 @@ export type SwapProofPublicInputs = Readonly<{
   intentHash: string;
   intentBinding: string;
   agentAddress: string;
-  recipient: string;
   validUntil: string;
   deadline: string;
 }>;
@@ -222,7 +220,6 @@ const PUBLIC_ORDER = [
   "intentHash",
   "intentBinding",
   "agentAddress",
-  "recipient",
   "validUntil",
   "deadline",
 ] as const;
@@ -288,10 +285,10 @@ export const verifySwapProofPublic = (
   if (inputs.maxSpend !== String(options.gate.maxSpend)) {
     return { ok: false, reason: "USD ceiling mismatch" };
   }
-  if (
-    inputs.agentAddress !== addressField(options.agentAddress) ||
-    inputs.recipient !== addressField(intent.recipient)
-  ) {
+  if (inputs.agentAddress !== addressField(options.agentAddress)) {
+    return { ok: false, reason: "proof is for a different agent" };
+  }
+  if (addressField(intent.recipient) !== addressField(options.agentAddress)) {
     return { ok: false, reason: "recipient is not the agent wallet" };
   }
   if (

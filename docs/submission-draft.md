@@ -11,7 +11,7 @@ trading: the agent drives the Uniswap Trading API, but it never signs directly.
 Every signature — a Permit2 approval, the swap transaction, or the follow-on
 x402 payment — goes through a signer that refuses to sign unless:
 
-1. a `swap-intent-v4` proof is bound to **this exact swap intent**, whose hash
+1. a `swap-intent-v5` proof is bound to **this exact swap intent**, whose hash
    is a public input (chain, sell/buy token, upper-bound amount, min out,
    recipient, expiry, USD amount and ceiling);
 2. the USD value re-computed from the live quote matches the proven amount;
@@ -47,7 +47,7 @@ The same gate also runs **before** a swap tool executes. A Claude Code
 
 ```
 tool args → stated trade → Uniswap quote (USD fixed) → swap intent
-  → swap-intent-v4 proof → verification → approval ledger (intent + proof)
+  → swap-intent-v5 proof → verification → approval ledger (intent + proof)
 ```
 
 The hook does not make a separate USD, expiry, recipient, or budget decision.
@@ -62,7 +62,7 @@ never in the hook. Both layers use **Unichain Sepolia** (chain ID 1301).
 
 ## Continuity
 The x402 trust layer existed before the event. The new work is the Uniswap gate:
-the swap intent and hash, the proof-gated signer, the `swap-intent-v4` circuit,
+the swap intent and hash, the proof-gated signer, the `swap-intent-v5` circuit,
 and the demo swap wiring — all in commits after "add swap intent and
 proof-gated signer". `git log` separates them from the pre-existing body.
 
@@ -72,7 +72,7 @@ proof-gated signer". `git log` separates them from the pre-existing body.
 - The gate sits in front of the signer; separating the key (TEE/HSM) is future work.
 - The demo verifier re-checks proof binding and credential lifecycle locally; it
   does not re-run Groth16 (the verifier contract / `@lemmaoracle/verify` does).
-- The `swap-intent-v4` trusted setup is a single-contributor demo setup.
+- The `swap-intent-v5` trusted setup is a single-contributor demo setup.
 - Credential commitments are linkable across an agent's proofs.
 
 Full list: `docs/weak-points.md`.

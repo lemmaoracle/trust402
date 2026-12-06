@@ -33,7 +33,7 @@ export const displaySwapSummary = async (input: SwapSummaryInput): Promise<void>
   if (input.declined && input.spentCents === 0 && input.txHash === undefined) {
     console.log(chalk.dim("    · no purchase was attempted"));
   } else {
-    console.log(chalk.green("    ✓ intent built from the quote (swap-intent-v4)"));
+    console.log(chalk.green("    ✓ intent built from the quote (swap-intent-v5)"));
     console.log(chalk.green("    ✓ proof bound to the intent hash, verified before signing"));
     if (input.txHash === undefined) {
       console.log(chalk.dim("    · no swap was sent"));

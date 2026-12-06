@@ -31,7 +31,6 @@ include "circomlib/circuits/comparators.circom";
  *   intentHash            keccak-derived swap intent hash (BN254-reduced)
  *   intentBinding         Poseidon4(intentHash, attemptedSpend, intentSalt, nowSec)
  *   agentAddress          the agent wallet expected by the gate
- *   recipient             buy-token recipient carried by the intent
  *   validUntil            intent validity, unix seconds
  *   deadline              transaction deadline, unix seconds
  *
@@ -44,9 +43,14 @@ include "circomlib/circuits/comparators.circom";
  *      (the prover commits to exactly this intentHash for exactly this attempt)
  *   6. attemptedSpend <= maxSpend
  *      (attemptedSpend is a private input; it is bound through 5)
- *   7. recipient === agentAddress
- *   8. validUntil >= nowSec
- *   9. deadline >= nowSec
+ *   7. validUntil >= nowSec
+ *   8. deadline >= nowSec
+ *
+ * The buy-token recipient is not a separate signal: it is committed to by
+ * intentHash, and the verifier checks `intent.recipient === agentAddress`
+ * against the preimage of that hash. Keeping it out of the public list keeps
+ * the circuit at 10 public signals, which is the maximum LemmaProofSettlement
+ * supports on-chain.
  *
  * Note: credential validity (expiresAt / revoked) and the cumulative budget are
  * NOT in this circuit. They are carried by agent-identity-v1 and by the gate's
@@ -72,7 +76,6 @@ template SwapIntent() {
     signal input intentHash;
     signal input intentBinding;
     signal input agentAddress;
-    signal input recipient;
     signal input validUntil;
     signal input deadline;
 
@@ -110,10 +113,7 @@ template SwapIntent() {
     leqAttempt.in[1] <== maxSpend;
     leqAttempt.out === 1;
 
-    // 7. The recipient must be the agent's own wallet.
-    recipient === agentAddress;
-
-    // 8-9. The proof is only valid while the intent is still live.
+    // 7-8. The proof is only valid while the intent is still live.
     component validUntilCheck = GreaterEqThan(128);
     validUntilCheck.in[0] <== validUntil;
     validUntilCheck.in[1] <== nowSec;
@@ -125,4 +125,4 @@ template SwapIntent() {
     deadlineCheck.out === 1;
 }
 
-component main {public [requiredRoleHash, maxSpend, nowSec, roleGateCommitment, credentialCommitmentPublic, intentHash, intentBinding, agentAddress, recipient, validUntil, deadline]} = SwapIntent();
+component main {public [requiredRoleHash, maxSpend, nowSec, roleGateCommitment, credentialCommitmentPublic, intentHash, intentBinding, agentAddress, validUntil, deadline]} = SwapIntent();
