@@ -151,6 +151,7 @@ const main = async (): Promise<void> => {
       intentHash: input.intentHash,
     });
     await holdForCamera("Continue to the proof gate");
+    displayPhaseBanner("Phase 6: <PROOF> Gate → Sign → Swap", "greenBright");
   };
 
   const preTool =
@@ -298,46 +299,50 @@ const main = async (): Promise<void> => {
       };
     }
 
-    // The swap is already sent. Show where the (asynchronous) proof submission
-    // landed before the scenario moves to the next phase.
+    // The swap is already sent. Hand the vrf to the scenario: it is shown in
+    // Phase 6's second half, after the signature/swap visuals.
     const submitted = await preTool?.proofSubmission();
-    if (submitted === undefined) {
-      console.log(chalk.yellow("  ! Lemma proof submission unavailable"));
-    } else {
-      console.log(`  vrf  ${submitted.verificationId}`);
-      const settlementTx = await asyncSpinner(
-        "Waiting for the Lemma settlement tx",
-        () =>
-          waitForSettlementTx(
-            createPublicClient({
-              chain: unichainSepolia,
-              transport: http(
-                process.env.UNICHAIN_SEPOLIA_RPC_URL ??
-                  "https://sepolia.unichain.org",
-              ),
-            }),
-            {
-              chainId: cfg.chainId,
-              verificationId: submitted.verificationId,
-            },
-          ),
-      );
-      console.log(
-        settlementTx === undefined
-          ? chalk.yellow("  ! tx not found within 60s")
-          : `  tx   ${unichainSepolia.blockExplorers.default.url}/tx/${settlementTx}`,
-      );
-    }
-
     return {
       ok: true,
       txHash: run.txHash,
+      vrfId: submitted?.verificationId,
       intentHash: run.intentHash,
       usdAmount: run.intent.usdAmount,
       quoteOut: `${(Number(run.intent.minAmountOut) / 1e6).toFixed(2)} USDC`,
       recipient: run.intent.recipient,
       validUntil: run.intent.validUntil,
     };
+  };
+
+  const showSettlement = async (vrfId: string | undefined): Promise<void> => {
+    if (DRY) return;
+    if (vrfId === undefined) {
+      console.log(chalk.yellow("  ! Lemma proof submission unavailable"));
+      return;
+    }
+    console.log(`  vrf  ${vrfId}`);
+    const settlementTx = await asyncSpinner(
+      "Waiting for the Lemma settlement tx",
+      () =>
+        waitForSettlementTx(
+          createPublicClient({
+            chain: unichainSepolia,
+            transport: http(
+              process.env.UNICHAIN_SEPOLIA_RPC_URL ??
+                "https://sepolia.unichain.org",
+            ),
+          }),
+          {
+            chainId: cfg.chainId,
+            verificationId: vrfId,
+          },
+        ),
+    );
+    console.log(
+      settlementTx === undefined
+        ? chalk.yellow("  ! tx not found within 60s")
+        : `  tx   ${unichainSepolia.blockExplorers.default.url}/tx/${settlementTx}`,
+    );
   };
 
   await holdForCamera("Continue to Phase 1");
@@ -355,6 +360,7 @@ const main = async (): Promise<void> => {
       trade,
       hold: holdForCamera,
       confirm: confirmForCamera,
+      showSettlement,
     },
     MODE,
     {

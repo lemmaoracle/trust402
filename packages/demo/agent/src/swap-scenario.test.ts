@@ -38,6 +38,7 @@ const tradeFor = (
       : {
           ok: true,
           txHash: TX_HASH,
+          vrfId: "vrf_test",
           intentHash: "0xsuccess",
           usdAmount: String(usdCents),
           quoteOut: "8.10 USDC",
@@ -55,13 +56,15 @@ const makeDeps = (answers: ReadonlyArray<boolean>) => {
     return Promise.resolve(answer);
   });
   const trade = vi.fn(tradeFor);
+  const showSettlement = vi.fn(() => Promise.resolve());
   const deps: ScenarioDeps = {
     balances: () => Promise.resolve(BALANCES),
     trade,
     hold,
     confirm,
+    showSettlement,
   };
-  return { deps, hold, confirm, trade };
+  return { deps, hold, confirm, trade, showSettlement };
 };
 
 afterEach(() => {
@@ -71,7 +74,7 @@ afterEach(() => {
 describe("runSwapScenario consent flow", () => {
   it("uses the injected hold at every milestone and both consent prompts", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const { deps, hold, confirm, trade } = makeDeps([true, true]);
+    const { deps, hold, confirm, trade, showSettlement } = makeDeps([true, true]);
 
     const result = await runSwapScenario(deps, "dry", INPUT);
 
@@ -86,6 +89,8 @@ describe("runSwapScenario consent flow", () => {
       true,
       false,
     ]);
+    expect(showSettlement).toHaveBeenCalledTimes(1);
+    expect(showSettlement).toHaveBeenCalledWith("vrf_test");
     expect(result).toEqual({
       successUsd: 810,
       refusedCents: 6200,
@@ -99,12 +104,13 @@ describe("runSwapScenario consent flow", () => {
 
   it("closes gently when the user declines the first purchase", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const { deps, confirm, trade } = makeDeps([false]);
+    const { deps, confirm, trade, showSettlement } = makeDeps([false]);
 
     const result = await runSwapScenario(deps, "dry", INPUT);
 
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(trade).not.toHaveBeenCalled();
+    expect(showSettlement).not.toHaveBeenCalled();
     expect(result).toEqual({ successUsd: 0, declined: true });
     const output = log.mock.calls.flat().join("\n");
     expect(output).toContain("> no");
@@ -114,13 +120,14 @@ describe("runSwapScenario consent flow", () => {
 
   it("does not run the over-cap trade when the user declines the second basket", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const { deps, confirm, trade } = makeDeps([true, false]);
+    const { deps, confirm, trade, showSettlement } = makeDeps([true, false]);
 
     const result = await runSwapScenario(deps, "dry", INPUT);
 
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(trade).toHaveBeenCalledTimes(1);
     expect(trade).toHaveBeenCalledWith(810, { showCard: true });
+    expect(showSettlement).toHaveBeenCalledWith("vrf_test");
     expect(result).toEqual({
       successUsd: 810,
       declined: true,
