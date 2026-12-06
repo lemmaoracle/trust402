@@ -108,6 +108,14 @@ export type SwapToolGateOptions = Readonly<{
     intentHash: `0x${string}`,
     proof: ProveOutput,
   ) => Promise<SwapGateVerifyResult> | SwapGateVerifyResult;
+  /**
+   * Called once the quote and intent are fixed, before the proof is generated.
+   * The demo uses this to show the signing card and hold for the camera.
+   */
+  onIntentReady?: (
+    intent: SwapIntent,
+    intentHash: `0x${string}`,
+  ) => Promise<void> | void;
   /** Where allowed intents (hash, proof, nonce) are recorded for the signer. */
   approvals: SwapToolApprovalLedger;
   /** Unix milliseconds, matching the signer gate's clock convention. */
@@ -322,6 +330,17 @@ const finalize = (
       : finalizeIntent(options, call, normalized.value, nowSec),
   );
 
+const announceIntent = (
+  options: SwapToolGateOptions,
+  intent: SwapIntent,
+  intentHash: `0x${string}`,
+): Promise<Step<void>> =>
+  options.onIntentReady === undefined
+    ? Promise.resolve({ ok: true, value: undefined })
+    : step("GATE_FAILED", () => options.onIntentReady?.(intent, intentHash)).then(
+        (ready) => (ready.ok ? { ok: true, value: undefined } : ready),
+      );
+
 const finalizeIntent = (
   options: SwapToolGateOptions,
   call: SwapToolCall,
@@ -330,33 +349,37 @@ const finalizeIntent = (
 ): Promise<SwapToolGateDecision> => {
   const intentHash = hashSwapIntent(intent);
   const nonce = (options.defaults.nonce ?? randomIntentSalt)();
-  return step("PROOF_FAILED", () => options.prove(intent, intentHash)).then(
-    (proved) =>
-      !proved.ok
-        ? proved.decision
-        : proved.value.intentHash !== undefined &&
-            !hashesEqual(proved.value.intentHash, intentHash)
-          ? deny("PROOF_FAILED", "Prover bound a different intent hash")
-          : step("PROOF_FAILED", () =>
-              options.verify(intent, intentHash, proved.value.proof),
-            ).then((verified) =>
-              !verified.ok
-                ? verified.decision
-                : !verified.value.ok
-                  ? deny(
-                      "PROOF_REJECTED",
-                      verified.value.reason ?? "Swap intent proof rejected",
-                    )
-                  : recordApproval(
-                      options,
-                      call,
-                      intent,
-                      intentHash,
-                      proved.value.proof,
-                      nonce,
-                      nowSec,
-                    ),
-            ),
+  return announceIntent(options, intent, intentHash).then((ready) =>
+    !ready.ok
+      ? ready.decision
+      : step("PROOF_FAILED", () => options.prove(intent, intentHash)).then(
+          (proved) =>
+            !proved.ok
+              ? proved.decision
+              : proved.value.intentHash !== undefined &&
+                  !hashesEqual(proved.value.intentHash, intentHash)
+                ? deny("PROOF_FAILED", "Prover bound a different intent hash")
+                : step("PROOF_FAILED", () =>
+                    options.verify(intent, intentHash, proved.value.proof),
+                  ).then((verified) =>
+                    !verified.ok
+                      ? verified.decision
+                      : !verified.value.ok
+                        ? deny(
+                            "PROOF_REJECTED",
+                            verified.value.reason ?? "Swap intent proof rejected",
+                          )
+                        : recordApproval(
+                            options,
+                            call,
+                            intent,
+                            intentHash,
+                            proved.value.proof,
+                            nonce,
+                            nowSec,
+                          ),
+                  ),
+        ),
   );
 };
 

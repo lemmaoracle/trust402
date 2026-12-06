@@ -11,6 +11,7 @@ import type { IdentityArtifact, SwapToolApprovalLedger } from "@trust402/protoco
 import {
   createSwapToolGate,
   swapToolRequestFromArgs,
+  type SwapIntent,
   type SwapToolGate,
   type SwapToolQuote,
 } from "@trust402/protocol";
@@ -50,6 +51,11 @@ export type DemoPreToolDeps = Readonly<{
   lemmaClient: LemmaClient;
   approvals: SwapToolApprovalLedger;
   submitProof: (proof: ProveOutput) => Promise<SwapProofSubmission>;
+  /** Called after the intent is fixed and before the proof is generated. */
+  onIntentReady?: (
+    intent: SwapIntent,
+    intentHash: `0x${string}`,
+  ) => Promise<void> | void;
   now?: () => number;
 }>;
 
@@ -141,6 +147,7 @@ export const createDemoPreToolGate = (
       }
       return verified;
     },
+    onIntentReady: deps.onIntentReady,
     approvals: deps.approvals,
     now: deps.now,
   });

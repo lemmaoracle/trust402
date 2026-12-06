@@ -20,7 +20,10 @@ const BALANCES: ScenarioBalances = {
   usdc: "20.00",
 };
 
-const tradeFor = (usdCents: number): Promise<ExecutedSwap> =>
+const tradeFor = (
+  usdCents: number,
+  _options?: Readonly<{ showCard?: boolean }>,
+): Promise<ExecutedSwap> =>
   Promise.resolve(
     usdCents >= INPUT.capCents
       ? {
@@ -72,13 +75,17 @@ describe("runSwapScenario consent flow", () => {
 
     const result = await runSwapScenario(deps, "dry", INPUT);
 
-    expect(hold).toHaveBeenCalledTimes(8);
+    expect(hold).toHaveBeenCalledTimes(7);
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(confirm.mock.calls.map(([prompt]) => prompt)).toEqual([
       "Order the detergent?",
       "Order the fabric softener multipack?",
     ]);
     expect(trade.mock.calls.map(([cents]) => cents)).toEqual([810, 6200]);
+    expect(trade.mock.calls.map(([, options]) => options?.showCard)).toEqual([
+      true,
+      false,
+    ]);
     expect(result).toEqual({
       successUsd: 810,
       refusedCents: 6200,
@@ -113,7 +120,7 @@ describe("runSwapScenario consent flow", () => {
 
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(trade).toHaveBeenCalledTimes(1);
-    expect(trade).toHaveBeenCalledWith(810);
+    expect(trade).toHaveBeenCalledWith(810, { showCard: true });
     expect(result).toEqual({
       successUsd: 810,
       declined: true,

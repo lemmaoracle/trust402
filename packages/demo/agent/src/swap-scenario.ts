@@ -16,7 +16,6 @@ import {
   agentThinking,
   delegationContract,
   gateVerdict,
-  quoteCard,
   refusalCard,
   say,
   shortAddr,
@@ -42,15 +41,21 @@ export type ExecutedSwap = Readonly<{
 
 export type ScenarioDeps = Readonly<{
   balances: () => Promise<ScenarioBalances>;
-  /** Run a trade for `usdCents` of USDC; returns what happened. */
-  trade: (usdCents: number) => Promise<ExecutedSwap>;
+  /**
+   * Run a trade for `usdCents` of USDC; returns what happened.
+   * `showCard` shows the signing card after the intent is fixed and before proof.
+   */
+  trade: (
+    usdCents: number,
+    options?: Readonly<{ showCard?: boolean }>,
+  ) => Promise<ExecutedSwap>;
   /** TUI Enter gate; dry rehearsal uses the same phase boundaries. */
   hold: (prompt: string) => Promise<void>;
   /** TUI consent gate; the caller supplies auto-yes for dry rehearsal. */
   confirm: (prompt: string) => Promise<boolean>;
 }>;
 
-const fmtDeadline = (unix: number): string =>
+export const fmtDeadline = (unix: number): string =>
   new Date(unix * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z";
 
 // The closing line is the one scripted sentence longer than an 80-column
@@ -128,20 +133,10 @@ const runSuccess = async (
   await say("  Converting treasury WETH to USDC, then paying the restock store.", mode);
   await p.hold("Continue");
 
-  // Phase 5 — what is being signed, held in view.
+  // Phase 5 — the signing card is shown inside `trade`, after the quote and
+  // intent are fixed and before any proof is generated.
   displayPhaseBanner("Phase 5: <UNISWAP> Quote & Intent", "cyan");
-  const trade = await deps.trade(spendUsd);
-  quoteCard({
-    pair: "WETH → USDC",
-    sell: "treasury WETH",
-    quoteOut: trade.quoteOut,
-    usdAmount: usd(Number(trade.usdAmount)),
-    usdCap: usd(capCents),
-    recipient: trade.recipient,
-    deadline: fmtDeadline(trade.validUntil),
-    intentHash: trade.intentHash,
-  });
-  await p.hold("Continue to the proof gate");
+  const trade = await deps.trade(spendUsd, { showCard: true });
 
   // Phase 6 — the gate, then the checks lighting up.
   displayPhaseBanner("Phase 6: <PROOF> Gate → Sign → Swap", "greenBright");
@@ -189,7 +184,7 @@ const runRefusal = async (
   }
 
   // Only after the real consent does the over-cap basket reach the gate.
-  const trade = await deps.trade(attemptedCents);
+  const trade = await deps.trade(attemptedCents, { showCard: false });
   displayPhaseBanner("Phase 7: PROOF CANNOT BE FORMED — Nothing Signed", "red");
   await sleep(ms(Math.round(PACING.gateBeatMs / 2), mode));
   refusalCard(attemptedCents, capCents, trade.reason ?? "USD_LIMIT_EXCEEDED");
