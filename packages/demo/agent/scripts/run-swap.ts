@@ -16,7 +16,7 @@ import { create } from "@lemmaoracle/sdk";
 import { privateKeyToAccount } from "viem/accounts";
 import type { IdentityArtifact } from "@trust402/protocol";
 import { fileApprovalLedger } from "@trust402/tool-gate";
-import { verifySwapGate } from "../src/swap/verify.js";
+import { submitSwapProof, verifySwapGate } from "../src/swap/verify.js";
 import { createDemoPreToolGate } from "../src/swap/pre-tool.js";
 import { runGatedSwap } from "../src/swap/runner.js";
 import {
@@ -66,6 +66,8 @@ const main = async (): Promise<void> => {
     gate,
     lemmaClient: lemma,
     approvals,
+    submitProof: (proof) =>
+      submitSwapProof(lemma, artifact.docHash, proof, cfg.chainId),
   });
   const decision = await preTool.evaluateSwapToolCall({
     tool: "mcp__uniswap__swap",

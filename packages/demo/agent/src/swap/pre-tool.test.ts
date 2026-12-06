@@ -58,6 +58,9 @@ const artifact = {
 const setup = (quoteAmount: string) => {
   mocks.quote.mockResolvedValue(quoteBody(quoteAmount));
   const approvals = createInMemoryApprovalLedger();
+  const submitProof = vi.fn(() =>
+    Promise.resolve({ status: "verified", verificationId: "vrf_1" }),
+  );
   const gate = createDemoPreToolGate({
     cfg: { apiKey: "x", chainId: 1301 },
     account: AGENT,
@@ -65,8 +68,9 @@ const setup = (quoteAmount: string) => {
     gate: { role: "purchaser", maxSpend: 5000 },
     lemmaClient: {} as never,
     approvals,
+    submitProof,
   });
-  return { gate, approvals };
+  return { gate, approvals, submitProof };
 };
 
 beforeEach(() => {
@@ -87,7 +91,7 @@ describe("demo pre-tool gate", () => {
         proof: { proof: "proof", inputs: ["1"] },
       }),
     );
-    const { gate, approvals } = setup("8100000");
+    const { gate, approvals, submitProof } = setup("8100000");
 
     const decision = await gate.evaluateSwapToolCall({
       tool: "mcp__uniswap__swap",
@@ -100,6 +104,7 @@ describe("demo pre-tool gate", () => {
     }
     const approval = await approvals.lookup(decision.intentHash);
     expect(approval?.proof).toEqual({ proof: "proof", inputs: ["1"] });
+    expect(submitProof).toHaveBeenCalledWith({ proof: "proof", inputs: ["1"] });
     expect(mocks.verifyProof).toHaveBeenCalledWith(
       expect.objectContaining({ gate: { role: "purchaser", maxSpend: 5000 } }),
       expect.objectContaining({ usdAmount: "810" }),
@@ -112,7 +117,7 @@ describe("demo pre-tool gate", () => {
     mocks.proveSwap.mockRejectedValue(
       new Error("Assert Failed: attemptedSpend <= maxSpend"),
     );
-    const { gate, approvals } = setup("62000000");
+    const { gate, approvals, submitProof } = setup("62000000");
 
     const decision = await gate.evaluateSwapToolCall({
       tool: "mcp__uniswap__swap",
@@ -124,6 +129,7 @@ describe("demo pre-tool gate", () => {
       code: "PROOF_FAILED",
     });
     expect(mocks.verifyProof).not.toHaveBeenCalled();
+    expect(submitProof).not.toHaveBeenCalled();
     expect(await approvals.lookupByTradeId("0x00")).toBeUndefined();
   });
 });

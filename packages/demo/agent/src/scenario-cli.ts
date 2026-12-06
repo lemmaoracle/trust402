@@ -19,7 +19,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { createPublicClient, http, formatEther, formatUnits } from "viem";
 import type { IdentityArtifact } from "@trust402/protocol";
 import { fileApprovalLedger } from "@trust402/tool-gate";
-import { verifySwapGate, ledgerFrom } from "./swap/verify.js";
+import { submitSwapProof, verifySwapGate, ledgerFrom } from "./swap/verify.js";
 import { runGatedSwap, unichainSepolia } from "./swap/runner.js";
 import { createDemoPreToolGate } from "./swap/pre-tool.js";
 import {
@@ -130,6 +130,13 @@ const main = async (): Promise<void> => {
           gate,
           lemmaClient: lemma!,
           approvals,
+          submitProof: (proof) =>
+            submitSwapProof(
+              lemma!,
+              liveArtifact!.docHash,
+              proof,
+              cfg.chainId,
+            ),
         });
 
   // One trade, real or simulated.
