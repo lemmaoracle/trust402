@@ -33,6 +33,15 @@ export type SwapProofSubmission = Readonly<{
   verificationId: string;
 }>;
 
+export type DemoPreToolGate = SwapToolGate &
+  Readonly<{
+    /**
+     * Resolves with the last Lemma submission, or undefined when it failed.
+     * Submission starts after local verification and does not block the swap.
+     */
+    proofSubmission: () => Promise<SwapProofSubmission | undefined>;
+  }>;
+
 export type DemoPreToolDeps = Readonly<{
   cfg: TradingApiConfig;
   account: `0x${string}`;
@@ -70,8 +79,10 @@ const quoteForGate = async (
 
 export const createDemoPreToolGate = (
   deps: DemoPreToolDeps,
-): SwapToolGate =>
-  createSwapToolGate({
+): DemoPreToolGate => {
+  let pendingSubmission: Promise<SwapProofSubmission | undefined> =
+    Promise.resolve(undefined);
+  const gate = createSwapToolGate({
     defaults: {
       agent: deps.account,
       usdLimit: String(deps.gate.maxSpend),
@@ -95,8 +106,8 @@ export const createDemoPreToolGate = (
         intentHash: proven.intentHash,
         proof: proven.proof,
       })),
-    verify: async (intent, intentHash, proof: ProveOutput) => {
-      const verified = await verifySwapProofPublic(
+    verify: (intent, intentHash, proof: ProveOutput) => {
+      const verified = verifySwapProofPublic(
         {
           artifact: deps.artifact,
           gate: deps.gate,
@@ -111,15 +122,21 @@ export const createDemoPreToolGate = (
         proof,
       );
       if (verified.ok) {
-        await deps.submitProof(proof).then(
-          (submitted) =>
+        // Start the Lemma submission but do not block the swap on it. The
+        // proof is already verified locally; this only records/attests it.
+        pendingSubmission = deps.submitProof(proof).then(
+          (submitted) => {
             console.log(
               `  Lemma proof ${submitted.status} · ${submitted.verificationId}`,
-            ),
-          (error: unknown) =>
+            );
+            return submitted;
+          },
+          (error: unknown) => {
             console.log(
               `  Lemma proof submit failed: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`,
-            ),
+            );
+            return undefined;
+          },
         );
       }
       return verified;
@@ -127,3 +144,8 @@ export const createDemoPreToolGate = (
     approvals: deps.approvals,
     now: deps.now,
   });
+  return {
+    ...gate,
+    proofSubmission: () => pendingSubmission,
+  };
+};

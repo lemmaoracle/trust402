@@ -188,8 +188,12 @@ and the wallet key stays inside the gated tool — never in the hook.
   verifies it, and records the exact intent + proof in an approval ledger.
   It does not pre-deny based on USD, expiry, recipient, or cumulative budget:
   an over-limit trade reaches the prover and fails on the circuit constraint.
-- When the proof succeeds, the demo submits it through `proofs.submit` with
+- When the proof succeeds, the demo starts `proofs.submit` with
   `circuitId: swap-intent-v5` and the Unichain Sepolia chain ID (`1301`).
+  Submission does not block the swap: the intent is already verified locally.
+  After the swap, the demo polls the settlement contract for `ProofSettled`
+  and prints the `vrf` ID plus the explorer link for the settlement tx before
+  moving to the next phase.
 - `@trust402/tool-gate` adapts the core to Claude Code `PreToolUse` and OpenCode
   `tool.execute.before`, and provides a file-backed approval ledger for the
   cross-process case.

@@ -39,7 +39,7 @@ export const unichainSepolia = defineChain({
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
   rpcUrls: { default: { http: ["https://sepolia.unichain.org"] } },
   blockExplorers: {
-    default: { name: "Unichain Sepolia", url: "https://sepolia-explorer.unichain.org" },
+    default: { name: "Unichain Sepolia", url: "https://sepolia.uniscan.xyz" },
   },
 });
 

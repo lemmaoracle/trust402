@@ -113,6 +113,9 @@ const main = async (): Promise<void> => {
   );
 
   console.log(JSON.stringify({ ...run, account: account.address }, null, 2));
+  // The Lemma submission starts in the pre-tool gate and does not block the
+  // swap; keep the process alive until it resolves so the record is not lost.
+  await preTool.proofSubmission();
 };
 
 void main();

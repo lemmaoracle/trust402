@@ -77,7 +77,7 @@ beforeEach(() => {
   mocks.quote.mockReset();
   mocks.proveSwap.mockReset();
   mocks.verifyProof.mockReset();
-  mocks.verifyProof.mockResolvedValue({ ok: true });
+  mocks.verifyProof.mockReturnValue({ ok: true });
 });
 
 describe("demo pre-tool gate", () => {
@@ -105,6 +105,10 @@ describe("demo pre-tool gate", () => {
     const approval = await approvals.lookup(decision.intentHash);
     expect(approval?.proof).toEqual({ proof: "proof", inputs: ["1"] });
     expect(submitProof).toHaveBeenCalledWith({ proof: "proof", inputs: ["1"] });
+    await expect(gate.proofSubmission()).resolves.toEqual({
+      status: "verified",
+      verificationId: "vrf_1",
+    });
     expect(mocks.verifyProof).toHaveBeenCalledWith(
       expect.objectContaining({ gate: { role: "purchaser", maxSpend: 5000 } }),
       expect.objectContaining({ usdAmount: "810" }),
