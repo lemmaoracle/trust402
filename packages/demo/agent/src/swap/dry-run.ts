@@ -119,7 +119,6 @@ export const dryRunIntake = async (input: Readonly<{
         nowSec,
       }),
       BigInt(account.address).toString(),
-      BigInt(intent.recipient).toString(),
       String(intent.validUntil),
       String(intent.deadline),
     ],

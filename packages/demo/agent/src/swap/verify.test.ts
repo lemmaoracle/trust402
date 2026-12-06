@@ -44,13 +44,13 @@ const registryOf = (root: string): CommitmentRegistry => ({
   lookup: () => root as `0x${string}`,
 });
 
-const intentFor = (output: string) =>
+const intentFor = (output: string, recipient = AGENT) =>
   intentFromQuote(
     {
       chainId: 1301,
       sellToken: WETH,
       buyToken: USDC,
-      recipient: AGENT,
+      recipient,
       amountIn: "2500000000000000",
       quoteOutput: output,
       slippage: 0.005,
@@ -62,7 +62,7 @@ const intentFor = (output: string) =>
     {
       routing: "CLASSIC",
       quote: {
-        output: { amount: output, token: USDC, recipient: AGENT, minimumAmount: output },
+        output: { amount: output, token: USDC, recipient, minimumAmount: output },
       },
     },
   );
@@ -91,7 +91,6 @@ const proofFor = (
       (BigInt(realIntentHash(intent)) % 21888242871839275222246405745257275088548364400416034343698204186575808495617n).toString(),
       binding,
       BigInt(AGENT).toString(),
-      BigInt(intent.recipient).toString(),
       String(intent.validUntil),
       String(intent.deadline),
     ],
@@ -119,13 +118,12 @@ describe("checkCredentialLifecycle (B2)", () => {
 });
 
 describe("publicInputsOf", () => {
-  it("names the eleven public inputs", () => {
+  it("names the ten public inputs", () => {
     const inputs = publicInputsOf(proofFor());
     expect(inputs.maxSpend).toBe("5000");
     expect(inputs.credentialCommitmentPublic).toBe(ROOT);
     expect(inputs.intentBinding).toBeDefined();
     expect(inputs.agentAddress).toBe(BigInt(AGENT).toString());
-    expect(inputs.recipient).toBe(BigInt(AGENT).toString());
   });
 });
 
@@ -178,16 +176,33 @@ describe("verifySwapProofPublic", () => {
     expect(result).toMatchObject({ ok: false, reason: "credential expired" });
   });
 
-  it("rejects a recipient that is not the agent wallet", () => {
+  it("rejects a proof whose agentAddress is not the expected agent", () => {
     const intent = intentFor("8000000");
     const proof = proofFor(intent);
     const inputs = [...proof.inputs];
-    inputs[8] = BigInt("0x0000000000000000000000000000000000000001").toString();
+    inputs[7] = BigInt("0x0000000000000000000000000000000000000001").toString();
     const result = verifySwapProofPublic(
       base,
       intent,
       intentHash(intent),
       { ...proof, inputs },
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      reason: "proof is for a different agent",
+    });
+  });
+
+  it("rejects an intent whose recipient is not the agent wallet", () => {
+    const intent = intentFor(
+      "8000000",
+      "0x0000000000000000000000000000000000000001",
+    );
+    const result = verifySwapProofPublic(
+      base,
+      intent,
+      intentHash(intent),
+      proofFor(intent),
     );
     expect(result).toMatchObject({
       ok: false,

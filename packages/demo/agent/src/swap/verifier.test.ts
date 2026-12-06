@@ -51,7 +51,6 @@ const proofFor = (i: ReturnType<typeof intent>): ProveOutput => ({
     (BigInt(hashSwapIntent(i)) % BN254).toString(),
     swapIntentBinding({ intentHash: hashSwapIntent(i), attemptedSpendUsd: Number(i.usdAmount), intentSalt: i.salt, nowSec: NOW }),
     BigInt(AGENT).toString(),
-    BigInt(i.recipient).toString(),
     String(i.validUntil),
     String(i.deadline),
   ],

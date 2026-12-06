@@ -2,18 +2,18 @@
 pragma solidity ^0.8.20;
 
 import "forge-std/Script.sol";
-import {SwapIntentVerifierV4} from "../build/SwapIntentVerifierV4.sol";
+import {SwapIntentVerifierV5} from "../build/SwapIntentVerifierV5.sol";
 
-contract DeploySwapIntentV4Verifier is Script {
+contract DeploySwapIntentV5Verifier is Script {
     function run() external {
         uint256 deployerPrivateKey = vm.envUint("AGENT_PRIVATE_KEY");
 
         vm.startBroadcast(deployerPrivateKey);
 
-        SwapIntentVerifierV4 verifier = new SwapIntentVerifierV4();
+        SwapIntentVerifierV5 verifier = new SwapIntentVerifierV5();
 
         vm.stopBroadcast();
 
-        console.log("SwapIntentVerifierV4 deployed at:", address(verifier));
+        console.log("SwapIntentVerifierV5 deployed at:", address(verifier));
     }
 }
