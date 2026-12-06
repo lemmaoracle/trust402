@@ -1,8 +1,8 @@
 # Trust402
 
-**_x402 trust layer. Give AI agents ZK identity, a role, and a budget. Let them pay autonomously._**
+**_Proof layer for agent payments and trades. An AI agent signs only when a ZK proof shows the action follows its owner's rules._**
 
-For AI agents to evolve from simple API callers into true economic actors, they need identity, authorization boundaries, and verifiable audit trails. Trust402 is the trust layer for the [x402 payment protocol](https://github.com/coinbase/x402) that makes this possible.
+For AI agents to evolve from simple API callers into true economic actors, they need identity, authorization boundaries, and verifiable audit trails. Trust402 is the trust layer for the [x402 payment protocol](https://github.com/coinbase/x402) that makes this possible — for payments first, and, with the Uniswap gate added at ETHGlobal Agentic Markets, for trades as well.
 
 It equips AI agents with ZK-proof artifacts: committing their credential via Poseidon hashes, proving their role membership and spend limits through Circom circuits (Groth16 on BN254), and submitting both proofs to the [Lemma oracle](https://lemma.frame00.com/) for immutable on-chain settlement.
 
@@ -12,7 +12,7 @@ Two deployments share this layer: the payment demo runs on Base Sepolia, and the
 **Proof-Before-Swap** demo (this event) runs on **Unichain Sepolia** — the Trading
 API routes WETH→USDC there, whereas Base Sepolia returns no route.
 
-The result: agents can autonomously pay (and trade) within cryptographically enforced constraints. No valid proof, no payment. Proof artifacts and their attestations are handled separately from the local Groth16 check.
+The result: agents can autonomously pay and trade within cryptographically enforced constraints. No valid proof, no signature. Proof artifacts and their attestations are handled separately from the local Groth16 check.
 
 ## Packages
 
@@ -23,9 +23,25 @@ The result: agents can autonomously pay (and trade) within cryptographically enf
 | `@trust402/protocol` | Buyer-side `wrapFetchWithProof` — composes proof generation into the fetch pipeline. |
 | `@trust402/tool-gate` | Pre-tool hooks (Claude Code `PreToolUse`, OpenCode `tool.execute.before`) that evaluate swap calls against the same proof gate. |
 | `@trust402/cli` | CLI for agent identity operations (`trust402` command). |
-| `@trust402/demo` | End-to-end demo: resource server (x402 paid API) + agent CLI. |
+| `@trust402/demo` | End-to-end demos: the proof-gated swap scenario (this event) and the x402 resource server + agent CLI. |
 
-## Quick Start (Demo)
+## Continuity — what this event added
+
+This repository already contained the x402 trust layer (`@trust402/roles`,
+`@trust402/identity`, `@trust402/protocol`, `@trust402/demo`) — the finalist
+project at ETHGlobal Open Agents
+([showcase](https://ethglobal.com/showcase/trust402-g33f4)). The work done for
+ETHGlobal Agentic Markets — Continuity Track is the **Uniswap gate added on top**:
+the `swap-intent` code (`packages/protocol/src/swap-intent*.ts`,
+`wrap-signer-with-proof.ts`), the `swap-intent-v5` circuit
+(`packages/roles/circuits/src/swap-intent.circom`, `packages/roles/src/swap-intent.ts`),
+and the demo swap wiring (`packages/demo/agent/src/swap`, `scenario.ts`). These
+land in the commits from "add swap intent and proof-gated signer" onward; `git log`
+separates them from the pre-existing Trust402 body.
+
+Uniswap Trading API feedback collected during the build: [FEEDBACK.md](FEEDBACK.md).
+
+## Quick Start
 
 ### 1. Install dependencies
 
@@ -33,7 +49,27 @@ The result: agents can autonomously pay (and trade) within cryptographically enf
 pnpm install
 ```
 
-### 2. Configure environment
+### 2. Run the swap demo (this event)
+
+The filmed demo: an agent notices the detergent is running low, proposes a
+restock, and — with the user's "yes" — swaps WETH → USDC on Unichain Sepolia
+through the proof gate, then pays the store through x402. A second basket
+($62 against the $50 limit) reaches the prover and fails: nothing is signed.
+
+The swap path needs a Uniswap API key: copy `.envrc.example` to `.envrc` and
+paste `UNISWAP_API_KEY`. See [Configuration](#configuration) for the wallet
+and chain details (test ETH for gas, WETH, and USDC on Unichain Sepolia).
+
+```bash
+cd packages/demo/agent
+pnpm check-quote     # optional: verify the Trading API quote first
+pnpm scenario        # the full narrated demo (Enter at each phase, real [y/N] consent)
+pnpm scenario --dry  # the same beats with no chain I/O
+```
+
+### 3. Run the payment demo (ETHGlobal Open Agents)
+
+Configure the environment:
 
 ```bash
 cp .env.example .env
@@ -45,7 +81,7 @@ Edit `.env` and fill in the **Required** section (`AGENT_PRIVATE_KEY`, `HOLDER_P
 
 See `.env.example` for the full list of optional variables and their defaults.
 
-### 3. Start the resource server
+Start the resource server:
 
 ```bash
 pnpm demo:resource
@@ -57,9 +93,7 @@ This starts the x402-paid REST API on `localhost:3001`:
 - `POST /contract` — High-value contract data ($500 USDC)
 - `GET /` — Health check
 
-### 4. Run the demo agent
-
-In a separate terminal:
+In a separate terminal, run the demo agent:
 
 ```bash
 pnpm demo:agent
@@ -302,18 +336,6 @@ generation fails before any signature. Tune pacing via
 local `swap-intent-v5` proof → approval ledger → signer gate → sign → `/swap` →
 send. A trade over the mandate reaches the local prover and fails the circuit
 constraint (`PROOF_FAILED`), so no approval is recorded and the signer refuses.
-
-### Continuity
-
-This repository already contained the x402 trust layer (`@trust402/roles`,
-`@trust402/identity`, `@trust402/protocol`, `@trust402/demo`). The work done for
-ETHGlobal Agentic Markets — Continuity Track is the **Uniswap gate added on top**:
-the `swap-intent` code (`packages/protocol/src/swap-intent*.ts`,
-`wrap-signer-with-proof.ts`), the `swap-intent-v5` circuit
-(`packages/roles/circuits/src/swap-intent.circom`, `packages/roles/src/swap-intent.ts`),
-and the demo swap wiring (`packages/demo/agent/src/swap`, `scenario.ts`). These
-land in the commits from "add swap intent and proof-gated signer" onward; `git log`
-separates them from the pre-existing Trust402 body.
 
 ### Why ZK here
 
