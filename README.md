@@ -1,6 +1,6 @@
 # Trust402
 
-**_Proof layer for agent payments and trades. An AI agent signs only when a ZK proof shows the action follows its owner's rules._**
+**_Markets trust layer. Bind AI agents with ZK proofs. Let them pay and trade autonomously._**
 
 For AI agents to evolve from simple API callers into true economic actors, they need identity, authorization boundaries, and verifiable audit trails. Trust402 is the trust layer for the [x402 payment protocol](https://github.com/coinbase/x402) that makes this possible — for payments first, and, with the Uniswap gate added at ETHGlobal Agentic Markets, for trades as well.
 
