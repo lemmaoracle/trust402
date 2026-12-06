@@ -101,6 +101,35 @@ describe("asyncSpinner", () => {
     ).rejects.toThrow("boom");
   });
 
+  it("should replace the label with a custom completion line", async () => {
+    const { asyncSpinner } = await import("./tui.js");
+    mockWrite.mockClear();
+
+    await asyncSpinner(
+      "Loading",
+      () => Promise.resolve(7),
+      (value) => ({ text: `value ${value}`, ok: true }),
+    );
+
+    const writes = mockWrite.mock.calls.map((args: unknown[]) => args[0] as string);
+    expect(writes.some((w) => w.includes("value 7"))).toBe(true);
+    expect(writes.some((w) => w.includes("Loading"))).toBe(true);
+  });
+
+  it("should use a warning glyph for a non-ok completion", async () => {
+    const { asyncSpinner } = await import("./tui.js");
+    mockWrite.mockClear();
+
+    await asyncSpinner(
+      "Loading",
+      () => Promise.resolve(undefined),
+      () => ({ text: "not found", ok: false }),
+    );
+
+    const writes = mockWrite.mock.calls.map((args: unknown[]) => args[0] as string);
+    expect(writes.some((w) => w.includes("! not found"))).toBe(true);
+  });
+
   it("should write spinner frames and then a success indicator", async () => {
     const { asyncSpinner } = await import("./tui.js");
 
