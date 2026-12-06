@@ -9,6 +9,7 @@
  * Credential validity (B2) is checked here too: the swap proof cannot show
  * expiry/revocation, so the gate checks the credential's lifecycle alongside it.
  */
+import { proofs } from "@lemmaoracle/sdk";
 import type { LemmaClient, ProveOutput } from "@lemmaoracle/sdk";
 import type { IdentityArtifact, SwapGateVerifyResult } from "@trust402/protocol";
 import {
@@ -21,6 +22,7 @@ import {
 import type { PaymentGate } from "@trust402/roles";
 import {
   proveSwapIntent,
+  SWAP_INTENT_CIRCUIT_ID,
   swapIntentBinding,
   swapIntentWitness,
 } from "@trust402/roles";
@@ -179,6 +181,22 @@ export const proveSwap = (
 
 const hashOfIntent = (intent: SwapIntent): `0x${string}` =>
   hashSwapIntent(intent);
+
+/** Submit a generated swap proof to Lemma for the given document. */
+export const submitSwapProof = (
+  client: LemmaClient,
+  docHash: string,
+  proof: ProveOutput,
+  chainId = 1301,
+) =>
+  proofs.submit(client, {
+    docHash,
+    circuitId: SWAP_INTENT_CIRCUIT_ID,
+    proof: proof.proof,
+    inputs: proof.inputs,
+    onchain: true,
+    chainId,
+  });
 
 /** The public inputs of a swap-intent-v4 proof, in circuit order. */
 export type SwapProofPublicInputs = Readonly<{

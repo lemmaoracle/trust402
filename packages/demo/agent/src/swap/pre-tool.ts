@@ -28,6 +28,11 @@ import {
 import { asyncSpinner } from "../tui.js";
 import { proveSwap, verifySwapProofPublic } from "./verify.js";
 
+export type SwapProofSubmission = Readonly<{
+  status: string;
+  verificationId: string;
+}>;
+
 export type DemoPreToolDeps = Readonly<{
   cfg: TradingApiConfig;
   account: `0x${string}`;
@@ -35,6 +40,7 @@ export type DemoPreToolDeps = Readonly<{
   gate: PaymentGate;
   lemmaClient: LemmaClient;
   approvals: SwapToolApprovalLedger;
+  submitProof: (proof: ProveOutput) => Promise<SwapProofSubmission>;
   now?: () => number;
 }>;
 
@@ -89,24 +95,35 @@ export const createDemoPreToolGate = (
         intentHash: proven.intentHash,
         proof: proven.proof,
       })),
-    verify: (intent, intentHash, proof: ProveOutput) =>
-      Promise.resolve(
-        verifySwapProofPublic(
-          {
-            artifact: deps.artifact,
-            gate: deps.gate,
-            agentAddress: deps.account,
-            registry: {
-              lookup: () =>
-                deps.artifact.commitOutput.root as `0x${string}`,
-            },
-            nowSec: Math.floor((deps.now ?? Date.now)() / 1000),
+    verify: async (intent, intentHash, proof: ProveOutput) => {
+      const verified = await verifySwapProofPublic(
+        {
+          artifact: deps.artifact,
+          gate: deps.gate,
+          agentAddress: deps.account,
+          registry: {
+            lookup: () => deps.artifact.commitOutput.root as `0x${string}`,
           },
-          intent,
-          intentHash,
-          proof,
-        ),
-      ),
+          nowSec: Math.floor((deps.now ?? Date.now)() / 1000),
+        },
+        intent,
+        intentHash,
+        proof,
+      );
+      if (verified.ok) {
+        await deps.submitProof(proof).then(
+          (submitted) =>
+            console.log(
+              `  Lemma proof ${submitted.status} · ${submitted.verificationId}`,
+            ),
+          (error: unknown) =>
+            console.log(
+              `  Lemma proof submit failed: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`,
+            ),
+        );
+      }
+      return verified;
+    },
     approvals: deps.approvals,
     now: deps.now,
   });
