@@ -17,6 +17,22 @@ const RULE = "─".repeat(62);
 export const shortAddr = (addr: string): string =>
   addr.length <= 12 ? addr : `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 
+/**
+ * Show a URL without the scheme, fitted to `maxWidth`.
+ * Long paths/hashes keep the head and as many leading characters as fit.
+ */
+export const compactUrl = (url: string, maxWidth: number): string => {
+  const bare = url.replace(/^https?:\/\//, "");
+  if (bare.length <= maxWidth) return bare;
+  const slash = bare.lastIndexOf("/");
+  const head = slash === -1 ? "" : bare.slice(0, slash + 1);
+  const tail = slash === -1 ? bare : bare.slice(slash + 1);
+  const remaining = maxWidth - head.length - 1; // room for the ellipsis
+  return remaining <= 0
+    ? `${bare.slice(0, Math.max(0, maxWidth - 1))}…`
+    : `${head}${tail.slice(0, remaining)}…`;
+};
+
 /** Format USD cents. */
 export const usd = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 

@@ -34,7 +34,7 @@ import {
   type ExecutedSwap,
   type ScenarioBalances,
 } from "./swap-scenario.js";
-import { quoteCard, shortAddr, usd } from "./swap-visuals.js";
+import { compactUrl, quoteCard, shortAddr, usd } from "./swap-visuals.js";
 import { askYesNo, asyncSpinner, displayPhaseBanner, waitForKeypress } from "./tui.js";
 import { displaySwapSummary } from "./summary-swap.js";
 
@@ -323,6 +323,10 @@ const main = async (): Promise<void> => {
     console.log("");
     console.log(chalk.dim(`  ── Lemma verification ${"─".repeat(38)}`));
     console.log(`  ${chalk.dim("•")} Verification ID   ${vrfId}`);
+    const urlWidth = Math.max(
+      20,
+      (process.stdout.columns ?? 80) - "  ✓ Verification tx   ".length,
+    );
     await asyncSpinner(
       "Verification tx",
       () =>
@@ -343,7 +347,10 @@ const main = async (): Promise<void> => {
         settlementTx === undefined
           ? { text: "Verification tx   not found within 60s", ok: false }
           : {
-              text: `Verification tx   ${unichainSepolia.blockExplorers.default.url}/tx/${settlementTx}`,
+              text: `Verification tx   ${compactUrl(
+                `${unichainSepolia.blockExplorers.default.url}/tx/${settlementTx}`,
+                urlWidth,
+              )}`,
               ok: true,
             },
     );
