@@ -2,7 +2,7 @@
 
 - [x] 1.1 Add a `## Purpose` section to every spec under `openspec/specs/` and normalize legacy `## ADDED Requirements` headings to `## Requirements` [US0]
 - [x] 1.2 Remove the duplicated contract-endpoint requirements and the trailing `## Requirements — Registration Script` section from `openspec/specs/demo-resource/spec.md` [US0]
-- [x] 1.3 Rename the stale `role-spend-limit-v2` capability to `role-spend-limit-v1` [US1]
+- [x] 1.3 Publish the spend-limit capability under its implemented name `role-spend-limit-v1`, superseding `role-spend-limit-v2` [US1]
 
 ## 2. Proof-Before-Swap specs
 

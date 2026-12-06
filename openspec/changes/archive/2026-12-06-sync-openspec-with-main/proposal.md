@@ -2,17 +2,19 @@
 
 ## Why
 
-The last OpenSpec sync landed on 2026-05-04. Since then the repository gained the
+The previous OpenSpec snapshot dates from 2026-05-04. This change publishes
+the current snapshot. Since that snapshot, the repository gained the
 Proof-Before-Swap path (swap intent, signer gate, pre-tool hooks), moved swap
 proofs to `swap-intent-v5` with 10 public signals and an on-chain verifier, and
-reshaped the filmed demo. None of that is described in `openspec/specs/`, so the
-specs no longer match `main`. Several older specs also drifted from the code:
-`role-spend-limit-v2` was never the implemented circuit (the code registers and
-proves `role-spend-limit-v1`), the identity artifact shape changed, and many
-specs were missing the `## Purpose` section required by OpenSpec 1.3.1.
+reshaped the filmed demo, none of which the 2026-05-04 snapshot covers. The
+snapshot also publishes the specs under the names and shapes the
+implementation uses: the spend-limit circuit is registered and proven as
+`role-spend-limit-v1` (the `role-spend-limit-v2` name belonged to an earlier
+proposal), the identity artifact carries its current shape, and every spec has
+the `## Purpose` section required by OpenSpec 1.3.1.
 
-This change brings the specs back to the implementation, so a reader can use
-OpenSpec as the current map of the system rather than a stale proposal archive.
+With this change, OpenSpec serves as the current map of the system, published
+from the decisions managed in CLUBS.
 
 ## What Changes
 
@@ -31,10 +33,11 @@ OpenSpec as the current map of the system rather than a stale proposal archive.
 - Add `guarded-x402-payment`: the `payFetch` guardrails that sit below the proof
   gate and refuse to sign an x402 challenge that fails origin, path, amount,
   asset, network, payTo, or EIP-712 checks.
-- Rename the stale `role-spend-limit-v2` capability to `role-spend-limit-v1`
+- Publish the spend-limit capability under its implemented name,
+  `role-spend-limit-v1`, superseding the `role-spend-limit-v2` proposal name,
   and rewrite it to the implemented circuit, public inputs, preset, and
   registration script.
-- Update the existing specs that drifted from `main`: `demo-agent`,
+- Update the existing specs to the current implementation: `demo-agent`,
   `demo-tui-pacing`, `highlighted-console-states`, `identity-artifact`,
   `proof-gated-payment`, `ens-resolution`, `keeperhub-alert`, and
   `artifact-auto-gen`.
@@ -64,8 +67,9 @@ OpenSpec as the current map of the system rather than a stale proposal archive.
 
 ### Modified Capabilities
 
-- `role-spend-limit-v1`: Replaces the stale `role-spend-limit-v2` name and
-  matches the implemented circuit, witness, preset, and registration script.
+- `role-spend-limit-v1`: Supersedes the `role-spend-limit-v2` proposal name
+  and describes the implemented circuit, witness, preset, and registration
+  script.
 - `demo-agent`: Query copy, reasoning pacing, artifact auto-generation prompt,
   and environment variables now match `main`.
 - `demo-tui-pacing`: Enter-only pauses, the `[y/N]` consent prompt, and the
@@ -84,8 +88,8 @@ OpenSpec as the current map of the system rather than a stale proposal archive.
 
 ## Impact
 
-- **Code**: none. This is a documentation and spec sync; it changes no runtime
-  behavior.
+- **Code**: none. This change publishes documentation and specs only; it
+  changes no runtime behavior.
 - **Specs**: five new capabilities, one rename, and nine modified capabilities.
   All specs are normalized to the OpenSpec 1.3.1 shape.
 - **README**: adds the CLUBS snapshot note near the top.

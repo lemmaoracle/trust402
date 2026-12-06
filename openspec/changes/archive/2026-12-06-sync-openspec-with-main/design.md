@@ -8,8 +8,9 @@ artifact:
 - **Proof-Before-Swap** (`swap-intent-v5` + `wrapSignerWithProof` +
   `@trust402/tool-gate`) for the Unichain Sepolia demo.
 
-The OpenSpec tree stopped at the May 2026 payment demo. This change is a
-documentation sync: it describes the current code, not a proposal to change it.
+The latest published OpenSpec snapshot covers the May 2026 payment demo. This
+change publishes a new snapshot: it describes the current code, not a proposal
+to change it.
 The spec split follows the trust boundaries the code already draws, so a reader
 can tell which component makes which decision.
 
@@ -19,9 +20,9 @@ can tell which component makes which decision.
 
 - Put the swap circuit, signer gate, pre-tool hooks, and filmed demo into
   `openspec/specs/` with testable requirements.
-- Remove stale capability names and claims (`role-spend-limit-v2`, the old
-  `IdentityArtifact` shape, any-key pauses, 120-character truncation, Base
-  Sepolia ENS).
+- Publish the current capability names and claims, replacing the proposal-era
+  ones (`role-spend-limit-v2`, the old `IdentityArtifact` shape, any-key
+  pauses, 120-character truncation, Base Sepolia ENS).
 - Make every main spec pass `openspec validate` under the repository's
   OpenSpec 1.3.1 CLI.
 - Record in the README and the change header that CLUBS is the system of record
@@ -143,7 +144,7 @@ short README section before the package table.
 
 **Rationale**: Judges read the README first; the change header keeps the same
 provenance visible in the spec history. The note is used verbatim so the two
-places cannot drift.
+places stay identical.
 
 **Alternative**: Put the note only in the README — rejected because the OpenSpec
 archive is the artifact a spec-driven-development reviewer opens next.
