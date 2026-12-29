@@ -21,7 +21,7 @@ repository.
    circuits and Foundry `lib/forge-std` dependencies), `packages/demo/circuit/**`,
    or external `lib/forge-std/**` sources.
 3. **Do NOT touch repository state files**: Never modify, stage, or commit
-   `.swap/**` (the swap ledger is tracked runtime state) or `.env*` files. Always
+   `.swap/**` (local git-ignored runtime state) or `.env*` files. Always
    stage files explicitly by path (`git add <path>`) — never `git add -A` or
    `git add .`.
 4. **Preserve public APIs and behavior**: Keep refactors minimal and internal.

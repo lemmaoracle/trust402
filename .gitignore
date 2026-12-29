@@ -163,5 +163,5 @@ Thumbs.db
 # Generated identity artifacts
 artifact.json
 
-# Local pre-tool approval ledger
-.swap/approvals.json
+# Local swap runtime state (approval ledger, cumulative spend ledger, registry)
+.swap/
