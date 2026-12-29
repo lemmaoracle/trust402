@@ -7,7 +7,7 @@ import type { PaymentGate } from "@trust402/roles";
 import type { IdentityArtifact, ProveRoleResult } from "./types.js";
 import { notifyKeeperHub } from "./keeperhub.js";
 
-const logWarning = (err: unknown): undefined => {
+const logWarning = (_err: unknown): undefined => {
   return undefined;
 };
 
@@ -21,12 +21,12 @@ const safeSubmit = (
   submitFn(client, docHash, proof, chainId).catch(R.pipe(logWarning, R.always(undefined)));
 
 const isSpendLimitExceededError = (err: unknown): boolean => {
-  if (err instanceof Error) {
-    const message = err.message.toLowerCase();
-    return message.includes("spend") || message.includes("limit");
-  }
-  return false;
+  const message = err instanceof Error ? err.message.toLowerCase() : "";
+  return message.includes("spend") || message.includes("limit");
 };
+
+const isNonEmptyString = (value: string | undefined): value is string =>
+  value !== undefined && value.length > 0;
 
 const rejectRoleFailure = (_err: unknown): Promise<never> =>
   Promise.reject(new Error("Role proof generation failed"));
@@ -34,20 +34,19 @@ const rejectRoleFailure = (_err: unknown): Promise<never> =>
 const overrideSpendLimit = (
   commitOutput: CommitOutput,
   attemptedSpend: number | undefined,
-): CommitOutput => {
-  if (attemptedSpend === undefined) return commitOutput;
-
-  return {
-    ...commitOutput,
-    normalized: {
-      ...commitOutput.normalized,
-      financial: {
-        ...commitOutput.normalized.financial,
-        spendLimit: attemptedSpend.toString(),
-      },
-    },
-  };
-};
+): CommitOutput =>
+  attemptedSpend === undefined
+    ? commitOutput
+    : {
+        ...commitOutput,
+        normalized: {
+          ...commitOutput.normalized,
+          financial: {
+            ...commitOutput.normalized.financial,
+            spendLimit: attemptedSpend.toString(),
+          },
+        },
+      };
 
 export type ProveRoleFromArtifactOptions = Readonly<{
   chainId?: number;
@@ -74,9 +73,16 @@ export const proveRoleFromArtifact = (
 
   return proveRole(client, circuitWitness)
     .catch((err: unknown) => {
-      if (isSpendLimitExceededError(err) && webhookUrl && agentId) {
-        notifyKeeperHub(webhookUrl, agentId, gate.maxSpend, attemptedSpend ?? gate.maxSpend, webhookApiKey);
-      }
+      const _notification =
+        isSpendLimitExceededError(err) && isNonEmptyString(webhookUrl) && isNonEmptyString(agentId)
+          ? notifyKeeperHub(
+              webhookUrl,
+              agentId,
+              gate.maxSpend,
+              attemptedSpend ?? gate.maxSpend,
+              webhookApiKey,
+            )
+          : Promise.resolve();
       return rejectRoleFailure(err);
     })
     .then((roleProof: ProveOutput) => {

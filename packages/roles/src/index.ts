@@ -132,7 +132,7 @@ export const register = (
         commitments: EMPTY_COMMITMENTS,
         revocation: { root: "" },
         chainId,
-      }).then(() => ({ docHash: enc.docHash, cid: enc.cid })),
+      }).then((_registered: unknown) => ({ docHash: enc.docHash, cid: enc.cid })),
     );
 };
 
