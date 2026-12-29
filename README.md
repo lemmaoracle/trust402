@@ -29,6 +29,12 @@ Development decisions and strategy for Trust402 are managed in CLUBS, our coordi
 | `@trust402/cli` | CLI for agent identity operations (`trust402` command). |
 | `@trust402/demo` | End-to-end demos: the proof-gated swap scenario (this event) and the x402 resource server + agent CLI. |
 
+## Documentation
+
+- [Quickstart](docs/quickstart.md) — install the buyer SDK, create an
+  `IdentityArtifact`, and gate a buyer agent's `fetch`.
+- [Docs index](docs/README.md) — package map, guides, and limitations.
+
 ## Install (buyer SDK)
 
 The buyer-side packages are published on npm under the `@trust402` scope:
