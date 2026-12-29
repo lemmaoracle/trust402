@@ -1,6 +1,6 @@
 {
   "name": "@trust402/cli",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "CLI for Trust402 agent identity operations",
   "license": "Apache-2.0",
   "repository": {

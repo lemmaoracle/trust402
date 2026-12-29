@@ -1,6 +1,6 @@
 {
   "name": "@trust402/identity",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Agent identity proof (agent-identity-v1) commit, prove, and submit for Trust402",
   "license": "Apache-2.0",
   "repository": {
