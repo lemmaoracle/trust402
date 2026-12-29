@@ -1,6 +1,6 @@
 {
   "name": "@trust402/tool-gate",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Pre-tool swap gates for Claude Code and OpenCode, backed by Trust402 proofs",
   "license": "Apache-2.0",
   "repository": {

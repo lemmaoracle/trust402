@@ -1,6 +1,6 @@
 {
   "name": "@trust402/protocol",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Buyer-side enforcement of the proof-before-payment protocol for Trust402",
   "license": "Apache-2.0",
   "repository": {

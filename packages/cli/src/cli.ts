@@ -149,7 +149,7 @@ const proveCommand = new Command("prove")
 
 export const program = new Command("trust402")
   .description("Trust402 agent identity CLI")
-  .version("0.0.1")
+  .version("0.0.2")
   .addCommand(createCommand)
   .addCommand(validateCommand)
   .addCommand(proveCommand);
