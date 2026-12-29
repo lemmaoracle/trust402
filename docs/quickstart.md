@@ -50,8 +50,13 @@ To create credentials and identity artifacts from the command line, install
 `@trust402/cli`:
 
 ```bash
-npm install -g @trust402/cli
+npm install -g @trust402/cli@latest
 ```
+
+Use `@trust402/cli` **0.0.3 or later** (with `@trust402/identity` 0.0.2 or later
+installed as its dependency). Earlier CLI versions required `--mac` and
+`--issuer-public-key` up front and did not `define()` the credential schema
+locally, so `trust402 prove` could not succeed.
 
 ## 2. Create an IdentityArtifact
 
@@ -70,12 +75,37 @@ trust402 create \
 trust402 prove \
   --credential credential.json \
   --api-key "$LEMMA_API_KEY" \
-  --holder-key "$HOLDER_KEY" \
+  --holder-key "$HOLDER_PUBLIC_KEY" \
   --issuer-secret-key "$ISSUER_SECRET_KEY" \
-  --mac "$ISSUER_MAC" \
-  --issuer-public-key "$ISSUER_PUBLIC_KEY" \
   > artifact.json
 ```
+
+The variables passed to `trust402 prove`:
+
+- `LEMMA_API_KEY` — your Lemma API key.
+- `HOLDER_PUBLIC_KEY` — the holder's compressed secp256k1 public key in hex
+  (`0x02...` or `0x03...`), used to encrypt the credential document on Lemma.
+  Use the buyer/holder's own public key so it can decrypt later. For the
+  repository demo, this is `HOLDER_PUBLIC_KEY` in `packages/demo/agent/.env`.
+- `ISSUER_SECRET_KEY` — the issuer's secret key as a decimal or `0x`-hex field
+  element (used as a private witness input in `agent-identity-v1`). For local
+  testing with the demo issuer, set `ISSUER_SECRET_KEY=1`
+  (`DEMO_ISSUER_SECRET_KEY` in
+  [`packages/demo/agent/src/artifact.ts`](../packages/demo/agent/src/artifact.ts)).
+  Never use a demo issuer secret in production.
+
+`trust402 prove` handles the parts you would otherwise have to script yourself:
+
+- Fetches the credential's schema (`agent-identity-authority-v1`) from Lemma and
+  runs `define()` locally before committing, so local WASM normalization finds
+  the schema.
+- Commits the credential with a fresh random salt and derives `issuerPublicKey`
+  (`poseidon1(issuerSecretKey)`) and `mac`
+  (`poseidon2(commitOutput.root, issuerSecretKey)`) from that run's commitment
+  root. `--mac` and `--issuer-public-key` exist only as optional overrides —
+  you normally omit them.
+- Submits the identity proof on-chain (Base Sepolia, `84532`) by default. Pass
+  `--dry-run` to generate the artifact and proof without submitting.
 
 `trust402 prove` prints `{ docHash, cid, commit, proof, submission?, credential }`.
 Map it to an `IdentityArtifact`:
@@ -92,13 +122,12 @@ const artifact = {
 };
 ```
 
-The issuer options (`--issuer-secret-key`, `--issuer-public-key`, `--mac`)
-come from the credential issuer. For local testing, the demo in
-`packages/demo/agent/src/artifact.ts` generates a test credential and artifact
-with a demo issuer: `issuerPublicKey = poseidon1([secret])` and
-`mac = poseidon2([credentialRoot, secret])`. Do not use the demo issuer secret
-in production. See the [demo README](../packages/demo/README.md) and the
-[`@trust402/cli` README](../packages/cli/README.md) for details.
+Using libraries directly instead of the CLI: `register` and `prove` from
+`@trust402/identity` (0.0.2 or later) do the same schema `define()` and MAC
+derivation — see the [`@trust402/identity` README](../packages/identity/README.md).
+Inside a clone of this repository you can also run `pnpm demo:agent` and let the
+demo generate `artifact.json` for you (see the
+[demo README](../packages/demo/README.md)).
 
 ## 3. Gate a fetch
 
@@ -154,6 +183,14 @@ the network your resource server uses.
 
 - **`Unsupported URL Type "workspace:"`** — an old `@trust402/protocol` 0.0.1
   install. Upgrade to 0.0.3 or later.
+- **CLI rejects missing `--mac` / `--issuer-public-key`, or fails with
+  `Unknown schemaId: ... Call define() first.`** — an older `@trust402/cli`
+  (0.0.2 or earlier). Upgrade to 0.0.3 or later with
+  `npm install -g @trust402/cli@latest`.
+- **`artifact.json` is empty or `JSON.parse` fails on it** — `trust402 prove`
+  exited with an error before printing JSON. Run the command once without
+  `> artifact.json` to see the error (check `LEMMA_API_KEY`,
+  `HOLDER_PUBLIC_KEY` format, and network access to Lemma / IPFS).
 - **Proof fails before any request is sent** — check that the credential's
   `financial.spendLimit` is less than or equal to `gate.maxSpend` (both are in
   USD cents), and that `gate.role` is the role you intend to require.
