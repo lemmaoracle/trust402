@@ -24,8 +24,10 @@ and trades. Out-of-scope calls stop before they are sent or signed.
 | [`@trust402/cli`](https://www.npmjs.com/package/@trust402/cli) | `trust402` command for agent credentials and identity artifacts |
 | [`@trust402/tool-gate`](https://www.npmjs.com/package/@trust402/tool-gate) | Pre-tool hooks for Claude Code and OpenCode |
 
-Use `@trust402/protocol` 0.0.3 or later for new installs — 0.0.1 was published
-with unresolved `workspace:*` dependencies.
+Use `@trust402/protocol` 0.0.4 or later for new installs — 0.0.4 pins
+`@lemmaoracle/sdk@^0.1.5` (snarkjs 0.8.1), which removes the three high-severity
+`npm audit` findings present in 0.0.3; 0.0.1 was published with unresolved
+`workspace:*` dependencies.
 
 > `@trust402/sdk` on npm is a separate Trust402 package from the
 > `lemmaoracle/lemma` repository (content listings / storefront). It is not

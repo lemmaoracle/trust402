@@ -330,10 +330,12 @@ npx tsx -e 'import("./src/swap/dry-run.js").then(m=>m.dryRunIntake({note:"deterg
 
 ### Lemma SDK
 
-The packages pin `@lemmaoracle/sdk@^0.1.3` (with `@lemmaoracle/spec@^0.1.0`).
+The packages pin `@lemmaoracle/sdk@^0.1.5` (with `@lemmaoracle/spec@^0.1.1`).
 Earlier `0.0.23` only fetched circuit artifacts from `ipfs.io`, so a
 freshly-registered circuit could not prove until IPFS propagated. `0.1.3` reads
-them from Lemma's artifacts CDN first, which serves the same files.
+them from Lemma's artifacts CDN first, which serves the same files. `0.1.5`
+upgrades `snarkjs` to `0.8.1` (`bfj` 9), removing the vulnerable
+`bfj@7 → jsonpath → underscore@1.13.6` chain flagged by `npm audit`.
 
 ### Configuration
 

@@ -30,14 +30,14 @@ importers:
   packages/cli:
     dependencies:
       '@lemmaoracle/agent':
-        specifier: ^0.0.35
-        version: 0.0.35
+        specifier: ^0.0.36
+        version: 0.0.36
       '@lemmaoracle/sdk':
-        specifier: ^0.1.3
-        version: 0.1.3
+        specifier: ^0.1.5
+        version: 0.1.5
       '@lemmaoracle/spec':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.1
+        version: 0.1.1
       '@trust402/identity':
         specifier: workspace:*
         version: link:../identity
@@ -113,11 +113,11 @@ importers:
         specifier: ^2.1.0
         version: 2.1.0(typescript@5.9.3)
       '@lemmaoracle/agent':
-        specifier: ^0.0.35
-        version: 0.0.35
+        specifier: ^0.0.36
+        version: 0.0.36
       '@lemmaoracle/sdk':
-        specifier: ^0.1.3
-        version: 0.1.3
+        specifier: ^0.1.5
+        version: 0.1.5
       '@trust402/identity':
         specifier: workspace:*
         version: link:../../identity
@@ -161,8 +161,8 @@ importers:
         specifier: ^0.30.0
         version: 0.30.1
       snarkjs:
-        specifier: ^0.7.6
-        version: 0.7.6
+        specifier: ^0.8.1
+        version: 0.8.1
       terminal-kit:
         specifier: ^3.1.2
         version: 3.1.2
@@ -211,7 +211,7 @@ importers:
         version: 1.19.14(hono@4.12.16)
       '@lemmaoracle/x402':
         specifier: ^0.1.8
-        version: 0.1.8(@lemmaoracle/sdk@0.1.3)(typescript@5.9.3)
+        version: 0.1.8(@lemmaoracle/sdk@0.1.5)(typescript@5.9.3)
       hono:
         specifier: ^4.0.0
         version: 4.12.16
@@ -232,14 +232,14 @@ importers:
   packages/identity:
     dependencies:
       '@lemmaoracle/agent':
-        specifier: ^0.0.35
-        version: 0.0.35
+        specifier: ^0.0.36
+        version: 0.0.36
       '@lemmaoracle/sdk':
-        specifier: ^0.1.3
-        version: 0.1.3
+        specifier: ^0.1.5
+        version: 0.1.5
       '@lemmaoracle/spec':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.1
+        version: 0.1.1
       poseidon-lite:
         specifier: 0.3.0
         version: 0.3.0
@@ -275,14 +275,14 @@ importers:
   packages/protocol:
     dependencies:
       '@lemmaoracle/agent':
-        specifier: ^0.0.35
-        version: 0.0.35
+        specifier: ^0.0.36
+        version: 0.0.36
       '@lemmaoracle/sdk':
-        specifier: ^0.1.3
-        version: 0.1.3
+        specifier: ^0.1.5
+        version: 0.1.5
       '@lemmaoracle/spec':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.1
+        version: 0.1.1
       '@trust402/identity':
         specifier: workspace:*
         version: link:../identity
@@ -330,14 +330,14 @@ importers:
   packages/roles:
     dependencies:
       '@lemmaoracle/agent':
-        specifier: ^0.0.35
-        version: 0.0.35
+        specifier: ^0.0.36
+        version: 0.0.36
       '@lemmaoracle/sdk':
-        specifier: ^0.1.3
-        version: 0.1.3
+        specifier: ^0.1.5
+        version: 0.1.5
       '@lemmaoracle/spec':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.1
+        version: 0.1.1
     devDependencies:
       '@eslint/js':
         specifier: ^9.0.0
@@ -807,23 +807,29 @@ packages:
   '@iden3/binfileutils@0.0.12':
     resolution: {integrity: sha512-naAmzuDufRIcoNfQ1d99d7hGHufLA3wZSibtr4dMe6ZeiOPV1KwOZWTJ1YVz4HbaWlpDuzVU72dS4ATQS4PXBQ==}
 
+  '@iden3/binfileutils@0.0.13':
+    resolution: {integrity: sha512-LZVHx2i5hkmbXjc5GYiM2F4AE9Mz4L+9VE8GjobR3DRwMBJiD//luST433w7aW5piZJDv/L/2Ij4dvpDDZ+34A==}
+
   '@jridgewell/sourcemap-codec@1.5.5':
     resolution: {integrity: sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==}
 
-  '@lemmaoracle/agent@0.0.35':
-    resolution: {integrity: sha512-74akiWyA6gZm/Mj63NOCeQLeJ+yK21BMgCxkmhKhJZoPfBdSh6G6uuMdzBvwJ4J9hArpioPst4KDiPsNtd/vaQ==}
-
-  '@lemmaoracle/sdk@0.0.39':
-    resolution: {integrity: sha512-bkvxBayNyFiD+5pbKXloluBlyXUcrEDFn68yq6R530JF0HTyzvnC5bX/I8cyPVVltbDlhYbdkQSsJ4IEPyMY+w==}
+  '@lemmaoracle/agent@0.0.36':
+    resolution: {integrity: sha512-al9sahkT6rAmx3YLm4H7nPhKj+RlyHBrTT0mzVmSM7AhbjYiy1pw2BphNse3UsOeQ6t7C7vkShx2gJ8uvB30ZQ==}
 
   '@lemmaoracle/sdk@0.1.3':
     resolution: {integrity: sha512-TlIHipIjg9sFTu1lwcT2dfnYcqcd9spcRfvw4JSw77sG0RWeKeE+KdExsJfb9XEdb2s0JZXaxed+WQdavkybIQ==}
+
+  '@lemmaoracle/sdk@0.1.5':
+    resolution: {integrity: sha512-iPZ3fgaeus5MiIgWfvvRb5mUr1mvLBP3F0MSYDN8C+GwSRrXIeMgIR6Hv2lh/ZUc/A2MLq12pdipp47fM3P8IA==}
 
   '@lemmaoracle/spec@0.0.37':
     resolution: {integrity: sha512-zDzM6PtrL3WcBrFyEF/m5wGS3yF5KX6ZjkRXrDrUsojyzY/Brha9Da0vTRMiE3XuOMWwSaPXLWRfo3A12OOEKg==}
 
   '@lemmaoracle/spec@0.1.0':
     resolution: {integrity: sha512-aZ+Koa8syVIBh8v43dg86sIXi2Q6lyBccXDfMEi8IDTLTH7uGYlr3SdL6blbQI2NHAUDdZohbDOb9pc0Q2FH/g==}
+
+  '@lemmaoracle/spec@0.1.1':
+    resolution: {integrity: sha512-RJ3XAVqu8NTbiSQmzrJ6H9lQsmghJtQiloLMpF5mb9qkmspnV9NU4KrgGvS/eSypAzFc6C8wp3upKsiORAW92w==}
 
   '@lemmaoracle/x402@0.1.8':
     resolution: {integrity: sha512-wP+mrGtu9/NFuXFZR25qM5258G6/Lpf85cufmhyriSUbQ4wFBm19nl26PBQWTTuekhR+7ne0xLxnxEdaTZSzhA==}
@@ -1579,6 +1585,10 @@ packages:
     resolution: {integrity: sha512-I6MMLkn+anzNdCUp9hMRyui1HaNEUCco50lxbvNS4+EyXg8lN3nJ48PjPWtbH8UVS9CuMoaKE9U2V3l29DaRQw==}
     engines: {node: '>= 8.0.0'}
 
+  bfj@9.1.5:
+    resolution: {integrity: sha512-aDa238XCsay4Ga2ztk4ZBxLRRKoKAF7Li/hEWScg/urAlWQVteBn2OBJT6SGyLfUcF2vB9N6dpSJg/jchtPeAw==}
+    engines: {node: '>= 18.0.0'}
+
   bluebird@3.7.2:
     resolution: {integrity: sha512-XpNj6GDQzdfW+r2Wnn7xiSAd7TM3jzkxGXBGTtWKuSXv1xUV+azxAm8jdWZN06QTQk+2N2XB9jRDkvbmQmcRtg==}
 
@@ -1634,6 +1644,10 @@ packages:
 
   circom_runtime@0.1.28:
     resolution: {integrity: sha512-ACagpQ7zBRLKDl5xRZ4KpmYIcZDUjOiNRuxvXLqhnnlLSVY1Dbvh73TI853nqoR0oEbihtWmMSjgc5f+pXf/jQ==}
+    hasBin: true
+
+  circom_runtime@0.1.29:
+    resolution: {integrity: sha512-zS5qmLBlMxWBdEq/oM9J6uGuMCsvMIN73E9GM73H8P2Xm6MC8apR4cLQ5wEek3it0SvWI3d5e9tZK2ODiHJQKg==}
     hasBin: true
 
   circomlib@2.0.5:
@@ -1859,6 +1873,9 @@ packages:
   fastfile@0.0.20:
     resolution: {integrity: sha512-r5ZDbgImvVWCP0lA/cGNgQcZqR+aYdFx3u+CtJqUE510pBUVGMn4ulL/iRTI4tACTYsNJ736uzFxEBXesPAktA==}
 
+  fastfile@0.0.21:
+    resolution: {integrity: sha512-IeajcmZa+QHoyyFkjxZUXLR5R8LKIxRqWObEOeZIJ0w0Eq2Mf6i0VnHKU7nLD1+9WlONRMF4m9VfAd+h4frW1Q==}
+
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
     engines: {node: '>=12.0.0'}
@@ -1873,6 +1890,9 @@ packages:
 
   ffjavascript@0.3.1:
     resolution: {integrity: sha512-4PbK1WYodQtuF47D4pRI5KUg3Q392vuP5WjE1THSnceHdXwU3ijaoS0OqxTzLknCtz4Z2TtABzkBdBdMn3B/Aw==}
+
+  ffjavascript@0.4.0:
+    resolution: {integrity: sha512-b3/9h2MkQEfhu4U/zcHQJBcm824QSMbSyZcA5XlxzzQ9SFlQaf/g8q32VIHa4lwCZ7L0CYC62JXXxoTSua/8qw==}
 
   figlet@1.11.0:
     resolution: {integrity: sha512-EEx3OS/l2bFqcUNN2NM9FPJp8vAMrgbCxsbl2hbcJNNxOEwVe3mEzrhan7TbJQViZa8mMqhihlbCaqD+LyYKTQ==}
@@ -2236,6 +2256,9 @@ packages:
   r1csfile@0.0.48:
     resolution: {integrity: sha512-kHRkKUJNaor31l05f2+RFzvcH5XSa7OfEfd/l4hzjte6NL6fjRkSMfZ4BjySW9wmfdwPOtq3mXurzPvPGEf5Tw==}
 
+  r1csfile@0.0.49:
+    resolution: {integrity: sha512-+x//VlOIWMa/zLln8EvV2NnuLDAhUD6+WdWd50H0qwwg1iZpnKOZHXBhjDvzzizl9h92xdn4g5PnNF308rizwA==}
+
   ramda@0.30.1:
     resolution: {integrity: sha512-tEF5I22zJnuclswcZMc8bDIrwRHRzf+NqVEmqg50ShAZMP7MWeR/RGDthfM/p+BlqvF2fXAzpn8i+SJcYD3alw==}
 
@@ -2285,6 +2308,10 @@ packages:
 
   snarkjs@0.7.6:
     resolution: {integrity: sha512-4uH1xA5JzVU5jaaWS2fXej3+RC6L5Erhr6INTJtUA27du4Elbh4VXCeeRjB4QiwL6N6y7SNKePw5prTxyEf4Zg==}
+    hasBin: true
+
+  snarkjs@0.8.1:
+    resolution: {integrity: sha512-59WJDChE/jjMox7yCQT66uk0OtH9klHakomNtjSNxcR3Xurkpvu/E7dja1Z3kxuxishtrr/qw0wak99JS8TP5w==}
     hasBin: true
 
   source-map-js@1.2.1:
@@ -2507,11 +2534,20 @@ packages:
   wasmbuilder@0.0.16:
     resolution: {integrity: sha512-Qx3lEFqaVvp1cEYW7Bfi+ebRJrOiwz2Ieu7ZG2l7YyeSJIok/reEQCQCuicj/Y32ITIJuGIM9xZQppGx5LrQdA==}
 
+  wasmbuilder@0.0.17:
+    resolution: {integrity: sha512-aXcMnmzk0zQm9++DYCC+VWUhfyZTBcNFut/wMQPbSJ8OEJN8mvwbT1KWH+ZdQsdh5WFoHp2P+X4rzF5e7dXjqQ==}
+
   wasmcurves@0.2.2:
     resolution: {integrity: sha512-JRY908NkmKjFl4ytnTu5ED6AwPD+8VJ9oc94kdq7h5bIwbj0L4TDJ69mG+2aLs2SoCmGfqIesMWTEJjtYsoQXQ==}
 
+  wasmcurves@0.3.0:
+    resolution: {integrity: sha512-NBgkoUUHkak4IybK+9UYhbdPJfY0vGKzQNF1TLIOy2+JJrogxoolHaKcI1vzrbDg+fo7wi9iWFSHcjTHu1A2eA==}
+
   web-worker@1.2.0:
     resolution: {integrity: sha512-PgF341avzqyx60neE9DD+XS26MMNMoUQRz9NOZwW32nPQrF6p77f1htcnjBSEV8BGMKZ16choqUG4hyI0Hx7mA==}
+
+  web-worker@1.5.0:
+    resolution: {integrity: sha512-RiMReJrTAiA+mBjGONMnjVDP2u3p9R1vkcGz6gDIrOMT3oGuYwX2WRMYI9ipkphSuE5XKEhydbhNEJh4NY9mlw==}
 
   which@2.0.2:
     resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
@@ -2835,26 +2871,19 @@ snapshots:
       fastfile: 0.0.20
       ffjavascript: 0.3.1
 
+  '@iden3/binfileutils@0.0.13':
+    dependencies:
+      fastfile: 0.0.21
+      ffjavascript: 0.4.0
+
   '@jridgewell/sourcemap-codec@1.5.5': {}
 
-  '@lemmaoracle/agent@0.0.35':
+  '@lemmaoracle/agent@0.0.36':
     dependencies:
-      '@lemmaoracle/sdk': 0.0.39
-      '@lemmaoracle/spec': 0.0.37
+      '@lemmaoracle/sdk': 0.1.5
+      '@lemmaoracle/spec': 0.1.1
       poseidon-lite: 0.3.0
       ramda: 0.30.1
-
-  '@lemmaoracle/sdk@0.0.39':
-    dependencies:
-      '@docknetwork/crypto-wasm': 0.35.0
-      '@lemmaoracle/spec': 0.0.37
-      '@noble/ciphers': 1.3.0
-      '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
-      buffer: 6.0.3
-      poseidon-lite: 0.2.1
-      ramda: 0.30.1
-      snarkjs: 0.7.6
 
   '@lemmaoracle/sdk@0.1.3':
     dependencies:
@@ -2868,13 +2897,27 @@ snapshots:
       ramda: 0.30.1
       snarkjs: 0.7.6
 
+  '@lemmaoracle/sdk@0.1.5':
+    dependencies:
+      '@docknetwork/crypto-wasm': 0.35.0
+      '@lemmaoracle/spec': 0.1.1
+      '@noble/ciphers': 1.3.0
+      '@noble/curves': 1.9.7
+      '@noble/hashes': 1.8.0
+      buffer: 6.0.3
+      poseidon-lite: 0.2.1
+      ramda: 0.30.1
+      snarkjs: 0.8.1
+
   '@lemmaoracle/spec@0.0.37': {}
 
   '@lemmaoracle/spec@0.1.0': {}
 
-  '@lemmaoracle/x402@0.1.8(@lemmaoracle/sdk@0.1.3)(typescript@5.9.3)':
+  '@lemmaoracle/spec@0.1.1': {}
+
+  '@lemmaoracle/x402@0.1.8(@lemmaoracle/sdk@0.1.5)(typescript@5.9.3)':
     dependencies:
-      '@lemmaoracle/sdk': 0.1.3
+      '@lemmaoracle/sdk': 0.1.5
       '@x402/core': 2.11.0
       '@x402/evm': 2.11.0(typescript@5.9.3)
       '@x402/hono': 2.11.0(hono@4.12.16)(typescript@5.9.3)
@@ -3716,6 +3759,12 @@ snapshots:
       jsonpath: 1.3.0
       tryer: 1.0.1
 
+  bfj@9.1.5:
+    dependencies:
+      check-types: 11.2.3
+      hoopy: 0.1.4
+      tryer: 1.0.1
+
   bluebird@3.7.2: {}
 
   brace-expansion@1.1.14:
@@ -3771,6 +3820,10 @@ snapshots:
   circom_runtime@0.1.28:
     dependencies:
       ffjavascript: 0.3.1
+
+  circom_runtime@0.1.29:
+    dependencies:
+      ffjavascript: 0.4.0
 
   circomlib@2.0.5: {}
 
@@ -4029,6 +4082,8 @@ snapshots:
 
   fastfile@0.0.20: {}
 
+  fastfile@0.0.21: {}
+
   fdir@6.5.0(picomatch@4.0.4):
     optionalDependencies:
       picomatch: 4.0.4
@@ -4044,6 +4099,12 @@ snapshots:
       wasmbuilder: 0.0.16
       wasmcurves: 0.2.2
       web-worker: 1.2.0
+
+  ffjavascript@0.4.0:
+    dependencies:
+      wasmbuilder: 0.0.17
+      wasmcurves: 0.3.0
+      web-worker: 1.5.0
 
   figlet@1.11.0:
     dependencies:
@@ -4376,6 +4437,13 @@ snapshots:
       fastfile: 0.0.20
       ffjavascript: 0.3.0
 
+  r1csfile@0.0.49:
+    dependencies:
+      '@iden3/bigarray': 0.0.2
+      '@iden3/binfileutils': 0.0.13
+      fastfile: 0.0.21
+      ffjavascript: 0.4.0
+
   ramda@0.30.1: {}
 
   require-from-string@2.0.2: {}
@@ -4447,6 +4515,18 @@ snapshots:
       ffjavascript: 0.3.1
       logplease: 1.2.15
       r1csfile: 0.0.48
+
+  snarkjs@0.8.1:
+    dependencies:
+      '@iden3/binfileutils': 0.0.13
+      '@noble/hashes': 1.8.0
+      bfj: 9.1.5
+      circom_runtime: 0.1.29
+      ejs: 3.1.10
+      fastfile: 0.0.21
+      ffjavascript: 0.4.0
+      logplease: 1.2.15
+      r1csfile: 0.0.49
 
   source-map-js@1.2.1: {}
 
@@ -4663,11 +4743,19 @@ snapshots:
 
   wasmbuilder@0.0.16: {}
 
+  wasmbuilder@0.0.17: {}
+
   wasmcurves@0.2.2:
     dependencies:
       wasmbuilder: 0.0.16
 
+  wasmcurves@0.3.0:
+    dependencies:
+      wasmbuilder: 0.0.17
+
   web-worker@1.2.0: {}
+
+  web-worker@1.5.0: {}
 
   which@2.0.2:
     dependencies:
