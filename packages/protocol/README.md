@@ -40,9 +40,13 @@ option (`{ apiBase, getSigner, maxAmountMicroUsdc, ... }`) or compose with
 ```ts
 import { wrapFetchWithPayment } from "@x402/fetch";
 import { x402Client } from "@x402/core/client";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
+
+const pay = new x402Client();
+pay.register("eip155:84532", new ExactEvmScheme(signer)); // signer: { address, signTypedData }
 
 const proofFetch = wrapFetchWithProof(fetch, artifact, gate, client);
-const paymentFetch = wrapFetchWithPayment(proofFetch, x402Client);
+const paymentFetch = wrapFetchWithPayment(proofFetch, pay);
 ```
 
 ### Identity artifact
@@ -95,8 +99,8 @@ const artifact = {
   budget guards for the signer gate.
 - `payFetch(options)` — guarded x402 payment fetch (origin, path, amount,
   network, and `payTo` checks before signing an EIP-3009 authorization).
-- `nodeSigner(privateKey)` — Node.js x402 signer backed by viem.
-- `nodeSigner`, `swapIntentHash`, `swapTradeId`, and related swap-intent helpers.
+- `nodeSigner(privateKey, options?)` — Node.js x402 signer backed by viem.
+- `swapIntentHash`, `swapTradeId`, and related swap-intent helpers.
 
 ## Agent skill
 

@@ -46,7 +46,7 @@ BUMP_PATTERN='^(patch|minor|major)$'
 
 BUMP="patch"
 TARGETS=()
-OTP=""
+OTP="${NPM_OTP:-}"
 BUMP_SET=""
 
 while [[ $# -gt 0 ]]; do
@@ -100,6 +100,14 @@ fi
 # Helpers
 # ---------------------------------------------------------------------------
 
+TMP_PACK_DIR=""
+cleanup_tmp_pack() {
+  if [[ -n "$TMP_PACK_DIR" ]]; then
+    rm -rf "$TMP_PACK_DIR"
+  fi
+}
+trap cleanup_tmp_pack EXIT
+
 pkg_name() {
   echo "@trust402/$1"
 }
@@ -121,21 +129,28 @@ confirm_otp() {
 # of the published package aborts with `Unsupported URL Type "workspace:"`.
 assert_no_workspace_specs() {
   local pkg="$1"
+  TMP_PACK_DIR="$(mktemp -d)"
   local tgz
-  tgz="$(cd "packages/$pkg" && pnpm pack --pack-destination "$ROOT/.tmp-pack" >/dev/null 2>&1 && ls "$ROOT/.tmp-pack/"*"$pkg"*.tgz | head -1)"
+  tgz="$(cd "packages/$pkg" && pnpm pack --pack-destination "$TMP_PACK_DIR" >/dev/null 2>&1 && ls "$TMP_PACK_DIR"/*.tgz | head -1)"
   if [[ -z "$tgz" ]]; then
     echo "❌ pack failed for $(pkg_name "$pkg")"
     exit 1
   fi
   local deps
-  deps="$(tar -xOf "$tgz" package/package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);console.log(JSON.stringify({...p.dependencies,...p.devDependencies,...p.peerDependencies}))})")"
+  deps="$(tar -xOf "$tgz" package/package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);console.log(JSON.stringify({...p.dependencies,...p.devDependencies,...p.peerDependencies,...p.optionalDependencies}))})")"
   if grep -q 'workspace:' <<<"$deps"; then
     echo "❌ $(pkg_name "$pkg") tarball still contains workspace: specs:"
     echo "   $deps"
     exit 1
   fi
-  echo "✅ $(pkg_name "$pkg") tarball has no workspace: specs"
-  rm -f "$tgz"
+  if tar -tzf "$tgz" | grep -Eq '(\.test\.|__fixtures__)'; then
+    echo "❌ $(pkg_name "$pkg") tarball contains test or fixture files"
+    tar -tzf "$tgz" | grep -E '(\.test\.|__fixtures__)' >&2
+    exit 1
+  fi
+  echo "✅ $(pkg_name "$pkg") tarball has no workspace: specs or test/fixture files"
+  rm -rf "$TMP_PACK_DIR"
+  TMP_PACK_DIR=""
 }
 
 # Publish one package with OTP. version bump uses npm version (writes only the
@@ -156,6 +171,7 @@ publish_one() {
   fi
 
   echo "🔨 Building $(pkg_name "$pkg")@$version ..."
+  rm -rf "packages/$pkg/dist" "packages/$pkg/tsconfig.tsbuildinfo"
   pnpm --filter "$(pkg_name "$pkg")" build
 
   assert_no_workspace_specs "$pkg"

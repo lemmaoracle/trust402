@@ -12,6 +12,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/scripts/**",
       "**/vitest.config.ts",
+      "**/__fixtures__/**",
       "packages/demo/normalize/pkg/**/*.d.ts",
     ],
   },
