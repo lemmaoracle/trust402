@@ -29,6 +29,31 @@ Development decisions and strategy for Trust402 are managed in CLUBS, our coordi
 | `@trust402/cli` | CLI for agent identity operations (`trust402` command). |
 | `@trust402/demo` | End-to-end demos: the proof-gated swap scenario (this event) and the x402 resource server + agent CLI. |
 
+## Install (buyer SDK)
+
+The buyer-side packages are published on npm under the `@trust402` scope:
+`@trust402/protocol`, `@trust402/roles`, `@trust402/identity`,
+`@trust402/cli`, and `@trust402/tool-gate`.
+
+```bash
+npm install @trust402/protocol
+```
+
+```ts
+import { wrapFetchWithProof } from "@trust402/protocol";
+const fetchWithProof = wrapFetchWithProof(fetch, artifact, gate, client);
+```
+
+`artifact` is the agent's `IdentityArtifact` (create it with `@trust402/cli`:
+`trust402 create` then `trust402 prove`), `gate` is `{ role, maxSpend }`, and
+`client` is a Lemma client from `@lemmaoracle/sdk`. See each package's README
+for details. The demo packages are not published; run the demos from this
+repository with the Quick Start below.
+
+> Note: `@trust402/sdk` on npm is a separate Trust402 package from the
+> `lemmaoracle/lemma` repository (content listings/storefront). It is not this
+> buyer-side SDK.
+
 ## Continuity — what this event added
 
 This repository already contained the x402 trust layer (`@trust402/roles`,

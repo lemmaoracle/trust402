@@ -131,13 +131,13 @@ outside the project, use the package through `npx` instead:
 "command": "TRUST402_TOOL_GATE_CONFIG=$HOME/.config/trust402/tool-gate.mjs npx --yes --package @trust402/tool-gate trust402-tool-gate-claude"
 ```
 
-The package is workspace-only at version `0.0.1` today, so the npx form needs a
-published (or locally packed) `@trust402/tool-gate` and its `@trust402/protocol`
-dependency; inside this repo, `pnpm exec` is the supported path. Keep the
-config's own imports resolvable from the config file: install the packages in a
-directory above it, or import them by absolute `file://` URL. The config path
-passed in the environment is absolute, so the hook's working directory does not
-matter.
+The package is published as `@trust402/tool-gate` with `@trust402/protocol` as a
+dependency. Inside this repo, `pnpm exec` resolves the workspace binary; outside,
+use the `npx` form above (or install `@trust402/tool-gate` and `@trust402/protocol`
+in a directory above the config file). Keep the config's own imports resolvable
+from the config file: install the packages in a directory above it, or import
+them by absolute `file://` URL. The config path passed in the environment is
+absolute, so the hook's working directory does not matter.
 
 The hook reads the event JSON from stdin and prints the documented
 `hookSpecificOutput.permissionDecision: "deny"` JSON only when the gate refuses.

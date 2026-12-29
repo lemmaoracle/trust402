@@ -26,10 +26,14 @@ trust402 create \
 trust402 prove \
   --credential credential.json \
   --api-key YOUR_API_KEY \
+  --holder-key YOUR_HOLDER_KEY \
+  --issuer-secret-key YOUR_ISSUER_SECRET_KEY \
+  --mac YOUR_ISSUER_MAC \
+  --issuer-public-key YOUR_ISSUER_PUBLIC_KEY \
   > artifact.json
 ```
 
-The `artifact.json` contains `{ commit, proof }` — this is your `IdentityArtifact`.
+The `artifact.json` output contains `{ docHash, cid, commit, proof, credential }` — together these form your `IdentityArtifact`.
 
 ### Phase 2: Role-gated payments (per request, in code)
 
@@ -69,7 +73,10 @@ const response = await paymentFetch("https://api.example.com/resource");
 You MUST generate one before using `wrapFetchWithProof`. Use the CLI:
 
 ```bash
-trust402 prove --credential credential.json --api-key YOUR_API_KEY > artifact.json
+trust402 prove --credential credential.json --api-key YOUR_API_KEY \
+  --holder-key YOUR_HOLDER_KEY --issuer-secret-key YOUR_ISSUER_SECRET_KEY \
+  --mac YOUR_ISSUER_MAC --issuer-public-key YOUR_ISSUER_PUBLIC_KEY \
+  > artifact.json
 ```
 
 Then load the output in your application:
@@ -82,11 +89,13 @@ const loadArtifact = async (): Promise<IdentityArtifact> => {
   return {
     commitOutput: raw.commit,
     identityProof: raw.proof,
+    docHash: raw.docHash,
+    credential: raw.credential,
   };
 };
 ```
 
-The CLI `trust402 prove` output has `{ commit: CommitOutput, proof: ProveOutput }`. Map `commit` → `commitOutput` and `proof` → `identityProof` to construct the `IdentityArtifact`.
+The CLI `trust402 prove` output has `{ docHash, cid, commit: CommitOutput, proof: ProveOutput, credential: AgentCredential, submission? }`. Map `commit` → `commitOutput`, `proof` → `identityProof`, `docHash` → `docHash`, and `credential` → `credential` to construct the `IdentityArtifact`.
 
 ### Composition order
 

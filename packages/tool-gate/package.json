@@ -1,7 +1,20 @@
 {
   "name": "@trust402/tool-gate",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Pre-tool swap gates for Claude Code and OpenCode, backed by Trust402 proofs",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lemmaoracle/trust402.git",
+    "directory": "packages/tool-gate"
+  },
+  "homepage": "https://github.com/lemmaoracle/trust402/tree/main/packages/tool-gate#readme",
+  "bugs": {
+    "url": "https://github.com/lemmaoracle/trust402/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -14,7 +27,8 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "scripts": {

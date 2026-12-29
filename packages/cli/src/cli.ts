@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { existsSync, realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { Command } from "commander";
 import * as R from "ramda";
 import { credential, validate } from "@lemmaoracle/agent";
@@ -147,14 +149,21 @@ const proveCommand = new Command("prove")
 
 export const program = new Command("trust402")
   .description("Trust402 agent identity CLI")
-  .version("0.0.1")
-  .exitOverride()
+  .version("0.0.2")
   .addCommand(createCommand)
   .addCommand(validateCommand)
   .addCommand(proveCommand);
 
-// Only parse when executed directly (not when imported by tests)
-R.when(
-  () => process.argv[1]?.endsWith("cli.js") ?? false,
-  () => program.parse(),
-);
+// Only parse when executed directly (not when imported by tests).
+// Resolve the entry path through symlinks (node_modules/.bin/trust402) so the
+// bin works when invoked through npm/npx, not only as `node dist/cli.js`.
+const entryUrl = (): string | undefined => {
+  const entry = process.argv.at(1);
+  return entry === undefined || !existsSync(entry)
+    ? undefined
+    : pathToFileURL(realpathSync(entry)).href;
+};
+
+if (entryUrl() === import.meta.url) {
+  program.parse();
+}
