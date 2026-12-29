@@ -67,10 +67,12 @@ trust402 prove \
   --api-key "$LEMMA_API_KEY" \
   --holder-key "$HOLDER_KEY" \
   --issuer-secret-key "$ISSUER_SECRET_KEY" \
-  --mac "$ISSUER_MAC" \
-  --issuer-public-key "$ISSUER_PUBLIC_KEY" \
   > artifact.json
 ```
+
+`trust402 prove` loads and `define()`s the credential schema locally, and derives
+`mac` (`poseidon2(commitOutput.root, issuerSecretKey)`) and `issuerPublicKey`
+(`poseidon1(issuerSecretKey)`) from that run's commitment.
 
 `trust402 prove` prints `{ docHash, cid, commit, proof, submission, credential }`.
 Map it to an `IdentityArtifact`:
