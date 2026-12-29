@@ -58,7 +58,14 @@ trust402 create \
   --spend-limit 100000 \
   --currency USD > credential.json
 
-trust402 prove --credential credential.json --api-key "$LEMMA_API_KEY" > artifact.json
+trust402 prove \
+  --credential credential.json \
+  --api-key "$LEMMA_API_KEY" \
+  --holder-key "$HOLDER_KEY" \
+  --issuer-secret-key "$ISSUER_SECRET_KEY" \
+  --mac "$ISSUER_MAC" \
+  --issuer-public-key "$ISSUER_PUBLIC_KEY" \
+  > artifact.json
 ```
 
 `trust402 prove` prints `{ docHash, cid, commit, proof, submission, credential }`.
