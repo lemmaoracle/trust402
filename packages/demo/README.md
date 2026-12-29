@@ -78,12 +78,20 @@ trust402 create \
   --issuer-id did:example:issuer \
   > credential.json
 
-# Prove the credential
+# Prove the credential (schema define() and MAC derivation are built in).
+# "1" is the demo issuer secret — local testing only, never use in production.
 trust402 prove \
   --credential credential.json \
-  --api-key $LEMMA_API_KEY \
+  --api-key "$LEMMA_API_KEY" \
+  --holder-key "$HOLDER_PUBLIC_KEY" \
+  --issuer-secret-key "1" \
   > artifact.json
 ```
+
+`HOLDER_PUBLIC_KEY` is your compressed secp256k1 public key (the same value as in
+`packages/demo/agent/.env`). You can also let `pnpm demo:agent` generate
+`ARTIFACT_PATH` automatically when the file does not exist (it prompts
+`Would you like to auto-generate an artifact?`).
 
 ### Step 2: Start the resource server
 

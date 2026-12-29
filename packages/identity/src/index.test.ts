@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { poseidon1, poseidon2 } from "poseidon-lite";
 import type { AgentCredential, CommitOutput } from "./index.js";
-import type { ProveOutput, LemmaClient } from "@lemmaoracle/sdk";
+import type { ProveOutput, LemmaClient, SchemaMeta } from "@lemmaoracle/sdk";
 
 // ── Fixtures ──────────────────────────────────────────────────────────
 
@@ -100,9 +101,17 @@ const mockProve = vi.fn().mockResolvedValue(mockProveOutput);
 const mockSubmit = vi.fn().mockResolvedValue(mockSubmission);
 const mockAgentCommit = vi.fn().mockResolvedValue(mockCommitOutput);
 const mockCreate = vi.fn().mockReturnValue(mockClient);
+const mockDefine = vi.fn().mockResolvedValue({ id: "mock-schema", normalize: vi.fn() });
+const mockGetSchemaById = vi.fn();
+const mockEncrypt = vi.fn().mockResolvedValue({ docHash: "0xdoc", cid: "bafy-doc", encrypted: {} });
+const mockDocumentsRegister = vi.fn().mockResolvedValue({ ok: true });
 
 vi.mock("@lemmaoracle/sdk", () => ({
   create: mockCreate,
+  define: mockDefine,
+  schemas: { getById: mockGetSchemaById },
+  encrypt: mockEncrypt,
+  documents: { register: mockDocumentsRegister },
   prover: { prove: mockProve },
   proofs: { submit: mockSubmit },
 }));
@@ -115,6 +124,71 @@ vi.mock("@lemmaoracle/agent", () => ({
 }));
 
 // ── Tests ─────────────────────────────────────────────────────────────
+
+describe("register", () => {
+  beforeEach(() => {
+    mockAgentCommit.mockClear();
+    mockDefine.mockClear();
+    mockGetSchemaById.mockReset();
+    mockEncrypt.mockClear();
+    mockDocumentsRegister.mockClear();
+    mockGetSchemaById.mockImplementation((_client: unknown, id: string) =>
+      Promise.resolve({ id } as unknown as SchemaMeta),
+    );
+  });
+
+  it("fetches and define()s the credential schema before committing", async () => {
+    const { register } = await import("./index.js");
+    const schemaId = "test-schema-register-defines-first";
+    const cred: AgentCredential = { ...sampleCred, schema: schemaId };
+
+    const result = await register(mockClient, { credential: cred, holderKey: "0x02abcd" });
+
+    expect(mockGetSchemaById).toHaveBeenCalledWith(mockClient, schemaId);
+    expect(mockDefine).toHaveBeenCalledWith({ id: schemaId });
+    expect(mockAgentCommit).toHaveBeenCalledWith(mockClient, cred);
+    expect(mockDefine.mock.invocationCallOrder[0]).toBeLessThan(
+      mockAgentCommit.mock.invocationCallOrder[0],
+    );
+    expect(mockDocumentsRegister).toHaveBeenCalled();
+    expect(result).toEqual({
+      docHash: "0xdoc",
+      cid: "bafy-doc",
+      commitOutput: mockCommitOutput,
+    });
+  });
+
+  it("reuses a cached schema definition on subsequent register calls", async () => {
+    const { register } = await import("./index.js");
+    const schemaId = "test-schema-register-cached";
+    const cred: AgentCredential = { ...sampleCred, schema: schemaId };
+
+    await register(mockClient, { credential: cred, holderKey: "0x02abcd" });
+    await register(mockClient, { credential: cred, holderKey: "0x02abcd" });
+
+    expect(mockGetSchemaById).toHaveBeenCalledTimes(1);
+    expect(mockDefine).toHaveBeenCalledTimes(1);
+    expect(mockAgentCommit).toHaveBeenCalledTimes(2);
+  });
+
+  it("evicts a failed schema load from the cache so a retry can succeed", async () => {
+    const { register } = await import("./index.js");
+    const schemaId = "test-schema-register-retry";
+    const cred: AgentCredential = { ...sampleCred, schema: schemaId };
+
+    mockGetSchemaById.mockRejectedValueOnce(new Error("IPFS gateway unavailable"));
+
+    await expect(
+      register(mockClient, { credential: cred, holderKey: "0x02abcd" }),
+    ).rejects.toThrow("IPFS gateway unavailable");
+    expect(mockAgentCommit).not.toHaveBeenCalled();
+
+    await expect(
+      register(mockClient, { credential: cred, holderKey: "0x02abcd" }),
+    ).resolves.toMatchObject({ docHash: "0xdoc" });
+    expect(mockGetSchemaById).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("prove", () => {
   beforeEach(() => {
@@ -153,6 +227,54 @@ describe("prove", () => {
       },
     });
     expect(result).toEqual(mockProveOutput);
+  });
+
+  it("computes mac and issuerPublicKey from commitOutput.root and issuerSecretKey when omitted", async () => {
+    const { prove } = await import("./index.js");
+
+    await prove(mockClient, {
+      commitOutput: mockCommitOutput,
+      issuerSecretKey: "1",
+    });
+
+    const witness = mockProve.mock.calls[0]?.[1]?.witness as Record<string, string>;
+    const expectedMac = poseidon2([BigInt(mockCommitOutput.root), 1n]).toString();
+    const expectedPubKey = poseidon1([1n]).toString();
+
+    expect(witness.issuerSecretKey).toBe("1");
+    expect(witness.issuerPublicKey).toBe(expectedPubKey);
+    expect(witness.mac).toBe(expectedMac);
+    expect(witness.credentialCommitment).toBe(mockCommitOutput.root);
+
+    // Circuit constraint check: poseidon2([credentialCommitment, issuerSecretKey]) === mac
+    // and poseidon1([issuerSecretKey]) === issuerPublicKey.
+    expect(
+      poseidon2([BigInt(witness.credentialCommitment), BigInt(witness.issuerSecretKey)]).toString(),
+    ).toBe(witness.mac);
+    expect(poseidon1([BigInt(witness.issuerSecretKey)]).toString()).toBe(witness.issuerPublicKey);
+  });
+
+  it("supports hex-encoded issuerSecretKey and credential root", async () => {
+    const { prove } = await import("./index.js");
+    const root = "12345678901234567890";
+    const hexRootCommit: CommitOutput = { ...mockCommitOutput, root: `0x${BigInt(root).toString(16)}` };
+
+    await prove(mockClient, {
+      commitOutput: hexRootCommit,
+      issuerSecretKey: "0x10",
+    });
+
+    const witness = mockProve.mock.calls[0]?.[1]?.witness as Record<string, string>;
+    expect(witness.issuerPublicKey).toBe(poseidon1([16n]).toString());
+    expect(witness.mac).toBe(poseidon2([BigInt(root), 16n]).toString());
+  });
+
+  it("exports computeIssuerPublicKey and computeIssuerMac helpers", async () => {
+    const { computeIssuerPublicKey, computeIssuerMac } = await import("./index.js");
+    expect(computeIssuerPublicKey("1")).toBe(poseidon1([1n]).toString());
+    expect(computeIssuerMac(mockCommitOutput.root, "1")).toBe(
+      poseidon2([BigInt(mockCommitOutput.root), 1n]).toString(),
+    );
   });
 
   it("is exported as a function", async () => {

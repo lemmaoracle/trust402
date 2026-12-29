@@ -1,6 +1,7 @@
-import { create, prover, proofs, encrypt, documents } from "@lemmaoracle/sdk";
+import { create, prover, proofs, encrypt, documents, schemas, define } from "@lemmaoracle/sdk";
 import type { LemmaClient, ProveOutput, DocumentCommitments } from "@lemmaoracle/sdk";
 import { commit as agentCommit, computeCredentialCommitment } from "@lemmaoracle/agent";
+import { poseidon1, poseidon2 } from "poseidon-lite";
 import type {
   AgentCredential,
   AgentCredentialInput,
@@ -31,6 +32,11 @@ export type {
 
 const CIRCUIT_ID = "agent-identity-v1";
 
+// In-process schema definition cache (schemaId → define() promise).
+// agentCommit() normalizes against the SDK's local schema registry, so the
+// credential's schema must be defined() in this process before committing.
+const schemaDefinitionCache = new Map<string, Promise<unknown>>();
+
 // ── Re-exported functions from @lemmaoracle/agent ──────────────────────
 
 export { computeCredentialCommitment };
@@ -52,6 +58,36 @@ export type RegisterOutput = Readonly<{
 
 const DEFAULT_SCHEMA = "passthrough-v1";
 
+const loadSchemaDefinition = (
+  client: LemmaClient,
+  schemaId: string,
+): Promise<unknown> =>
+  schemas
+    .getById(client, schemaId)
+    .then((schemaMeta) => define(schemaMeta))
+    .catch((err: unknown) => {
+      // Drop failed loads from the cache so a retry can fetch them again.
+      // eslint-disable-next-line functional/no-expression-statements -- intentional schema cache eviction
+      schemaDefinitionCache.delete(schemaId);
+      return Promise.reject(err instanceof Error ? err : new Error(String(err)));
+    });
+
+const rememberSchemaDefinition = (
+  schemaId: string,
+  definition: Promise<unknown>,
+): Promise<unknown> => {
+  // eslint-disable-next-line functional/no-expression-statements -- intentional schema cache write
+  schemaDefinitionCache.set(schemaId, definition);
+  return definition;
+};
+
+const ensureSchemaDefined = (
+  client: LemmaClient,
+  schemaId: string,
+): Promise<unknown> =>
+  schemaDefinitionCache.get(schemaId) ??
+  rememberSchemaDefinition(schemaId, loadSchemaDefinition(client, schemaId));
+
 const fieldToBytes32 = (value: string): string => {
   const hex = BigInt(value).toString(16).padStart(64, "0");
   return `0x${hex}`;
@@ -71,10 +107,10 @@ export const register = (
   const schema = input.schema ?? DEFAULT_SCHEMA;
   const chainId = input.chainId ?? 84532;
 
-  return agentCommit(client, input.credential)
-    .then((commitOutput) =>
-      encrypt(client, { payload: input.credential, holderKey: input.holderKey })
-        .then((enc) =>
+  return ensureSchemaDefined(client, input.credential.schema).then((_schemaDef) =>
+    agentCommit(client, input.credential).then((commitOutput) =>
+      encrypt(client, { payload: input.credential, holderKey: input.holderKey }).then(
+        (enc) =>
           documents.register(client, {
             schema,
             docHash: enc.docHash,
@@ -84,13 +120,14 @@ export const register = (
             commitments: commitOutputToCommitments(commitOutput),
             revocation: { root: "" },
             chainId,
-          }).then(() => ({
+          }).then((_docRegistered) => ({
             docHash: enc.docHash,
             cid: enc.cid,
             commitOutput,
           })),
-        ),
-    );
+      ),
+    ),
+  );
 };
 
 // ── Prove ──────────────────────────────────────────────────────────────
@@ -98,21 +135,32 @@ export const register = (
 export type ProveInput = Readonly<{
   commitOutput: CommitOutput;
   issuerSecretKey: string;
-  mac: string;
-  issuerPublicKey: string;
+  mac?: string;
+  issuerPublicKey?: string;
   nowSec?: string;
 }>;
+
+/** Issuer public key required by agent-identity-v1: poseidon1(issuerSecretKey). */
+export const computeIssuerPublicKey = (issuerSecretKey: string): string =>
+  poseidon1([BigInt(issuerSecretKey)]).toString();
+
+/** Issuer MAC required by agent-identity-v1: poseidon2(credentialCommitment, issuerSecretKey). */
+export const computeIssuerMac = (
+  credentialCommitment: string,
+  issuerSecretKey: string,
+): string =>
+  poseidon2([BigInt(credentialCommitment), BigInt(issuerSecretKey)]).toString();
 
 const toUnixSeconds = (value: string): string => {
   const isNumeric = /^\d+$/.test(value);
   const isNone = value === "none" || value === "" || value === "0";
+  const parsedMs = isNumeric || isNone ? Number.NaN : Date.parse(value);
 
-  const parseIso = (): string => {
-    const ms = Date.parse(value);
-    return Number.isNaN(ms) ? "0" : Math.floor(ms / 1000).toString();
-  };
-
-  return isNumeric ? value : isNone ? "0" : parseIso();
+  return isNumeric
+    ? value
+    : isNone || Number.isNaN(parsedMs)
+      ? "0"
+      : Math.floor(parsedMs / 1000).toString();
 };
 
 const commitOutputToWitness = (input: ProveInput): Readonly<Record<string, unknown>> => {
@@ -126,12 +174,13 @@ const commitOutputToWitness = (input: ProveInput): Readonly<Record<string, unkno
     provenanceHash: co.sectionHashes.provenanceHash,
     salt: co.salt,
     issuerSecretKey: input.issuerSecretKey,
-    mac: input.mac,
+    mac: input.mac ?? computeIssuerMac(co.root, input.issuerSecretKey),
     issuedAt: toUnixSeconds(n.lifecycle.issuedAt),
     expiresAt: toUnixSeconds(n.lifecycle.expiresAt),
     revoked: n.lifecycle.revoked === "true" ? "1" : "0",
     credentialCommitment: co.root,
-    issuerPublicKey: input.issuerPublicKey,
+    issuerPublicKey:
+      input.issuerPublicKey ?? computeIssuerPublicKey(input.issuerSecretKey),
     nowSec: input.nowSec ?? Math.floor(Date.now() / 1000).toString(),
   };
 };

@@ -240,6 +240,9 @@ importers:
       '@lemmaoracle/spec':
         specifier: ^0.1.0
         version: 0.1.0
+      poseidon-lite:
+        specifier: 0.3.0
+        version: 0.3.0
     devDependencies:
       '@eslint/js':
         specifier: ^9.0.0
