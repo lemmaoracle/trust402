@@ -165,3 +165,6 @@ artifact.json
 
 # Local swap runtime state (approval ledger, cumulative spend ledger, registry)
 .swap/
+
+# CodeGraph local index
+.codegraph/
