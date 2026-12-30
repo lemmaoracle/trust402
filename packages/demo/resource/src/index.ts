@@ -11,7 +11,7 @@
  *   GET /              — Health check
  */
 
-import { Hono } from "hono";
+import { Hono, type Context, type MiddlewareHandler, type Next } from "hono";
 import {
   HTTPFacilitatorClient,
   x402ResourceServer,
@@ -88,19 +88,31 @@ const CONTRACT_DATA: ContractData = {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const loadRegisteredDocs = (): Readonly<Record<string, string>> => {
-  const docsPath = path.resolve(__dirname, "..", "registered-docs.json");
+const loadRegisteredDocs = (baseDir: string): Readonly<Record<string, string>> => {
+  const docsPath = path.resolve(baseDir, "..", "registered-docs.json");
   const fileExists = fs.existsSync(docsPath);
   const loaded = fileExists
     ? JSON.parse(fs.readFileSync(docsPath, "utf8")) as Record<string, string>
     : {};
-  R.isEmpty(loaded) && fileExists === false
-    ? console.warn("Warning: registered-docs.json not found. Attestations will be null.")
-    : undefined;
+  (R.isEmpty(loaded) && !fileExists ? ["Warning: registered-docs.json not found. Attestations will be null."] : [])
+    .forEach((message: string) => {
+      console.warn(message);
+    });
   return loaded;
 };
 
-const registeredDocs = loadRegisteredDocs();
+const registeredDocs = loadRegisteredDocs(__dirname);
+
+const warnAndContinue = (
+  next: () => Promise<void>,
+  message: string,
+): Promise<true> =>
+  Promise.resolve()
+    .then((_: unknown) => {
+      console.warn(message);
+    })
+    .then((_: unknown) => next())
+    .then((_: unknown) => true as const);
 
 // ── x402 route configuration ───────────────────────────────────────────
 
@@ -146,11 +158,11 @@ const buildRoutes = (payTo: string) => ({
 const app = new Hono<{ Bindings: Env }>();
 
 // x402 middleware — reads from process.env (dotenv loaded in server.ts)
-app.use("*", async (c, next) => {
+const _middleware = app.use("*", async (c: Context<{ Bindings: Env }, "*">, next: Next) => {
   const payTo = process.env.PAY_TO_ADDRESS ?? "";
 
-  R.isEmpty(payTo)
-    ? (console.warn("PAY_TO_ADDRESS not set, skipping x402 middleware"), await next())
+  const _continued = R.isEmpty(payTo)
+    ? await warnAndContinue(next, "PAY_TO_ADDRESS not set, skipping x402 middleware")
     : undefined;
 
   // Use OpenX402 (no auth required) unless CDP keys are provided
@@ -178,13 +190,14 @@ app.use("*", async (c, next) => {
     .register("eip155:84532", new ExactEvmScheme());
 
   const routes = buildRoutes(payTo);
-  const middleware = paymentMiddleware(routes, resourceServer);
+  const middleware: MiddlewareHandler<{ Bindings: Env }> =
+    paymentMiddleware(routes, resourceServer);
   return middleware(c, next);
 });
 
 // ── GET /ir/:reportId ──────────────────────────────────────────────────
 
-app.get("/ir/:reportId", (c) => {
+const _irRoute = app.get("/ir/:reportId", (c) => {
   const reportId = c.req.param("reportId");
   const report = R.prop(reportId, REPORTS);
 
@@ -199,23 +212,23 @@ app.get("/ir/:reportId", (c) => {
 
   const status = reportNotFound ? 404 : 200;
 
-  R.isNil(docHash) && !reportNotFound
-    ? c.header("X-Attestation-Warning", "not-registered")
-    : undefined;
+  (R.isNil(docHash) && !reportNotFound ? [true] : []).forEach((_: boolean) => {
+    c.header("X-Attestation-Warning", "not-registered");
+  });
 
   return c.json(response, status as 200);
 });
 
 // ── POST /contract ────────────────────────────────────────────────────
 
-app.post("/contract", (c) => {
+const _contractRoute = app.post("/contract", (c) => {
   const docHash = R.prop("contract", registeredDocs);
 
   const attestation: string | null = R.isNil(docHash) ? null : docHash;
 
-  R.isNil(docHash)
-    ? c.header("X-Attestation-Warning", "not-registered")
-    : undefined;
+  (R.isNil(docHash) ? [true] : []).forEach((_: boolean) => {
+    c.header("X-Attestation-Warning", "not-registered");
+  });
 
   const response: ContractData = { ...CONTRACT_DATA, attestation };
 
@@ -224,7 +237,7 @@ app.post("/contract", (c) => {
 
 // ── Health check ───────────────────────────────────────────────────────
 
-app.get("/", (c) =>
+const _healthRoute = app.get("/", (c) =>
   c.json({
     status: "ok",
     service: "trust402-demo-resource",
@@ -235,8 +248,8 @@ app.get("/", (c) =>
 
 const PORT = Number(process.env.PORT ?? 3001);
 
-const start = (): void => {
-  console.log(`Trust402 demo resource server starting on port ${PORT}`);
+const start: () => void = (_?: unknown): void => {
+  console.log(`Trust402 demo resource server starting on port ${PORT.toString()}`);
   console.log(`Endpoints:`);
   console.log(`  GET /ir/:reportId  — Corporate IR financial data ($0.01 USDC)`);
   console.log(`  POST /contract     — High-value contract data ($500 USDC)`);

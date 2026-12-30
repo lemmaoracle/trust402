@@ -140,16 +140,18 @@ const main = async (): Promise<void> => {
 
   const payment2Witness = formatWitness(gate2, artifact.commitOutput);
 
-  payment2Result.success
-    ? (console.log(chalk.yellow(`\n  ⚠️  Second payment succeeded unexpectedly — budget not enforced. MAX_SPEND may be too high.\n`)),
-       await waitForKeypress("Continue to transaction summary"))
-    : (console.log(chalk.green(`\n  🛡️  Second payment rejected: Budget exceeded: `)+chalk.bgRed.white(`$500.00 > ${formatUsd(env.maxSpend)} spend limit\n`)),
-       await printStateChange("Proof Invalid, Payment Rejected", [
-         { label: "Condition", value: formatCondition(env.maxSpend, "$500.00", false) },
-         { label: "Witness", value: payment2Witness },
-         { label: "Proof", value: "^rFailed^: (✓ Expected)" },
-         { label: "Content", value: "-" },
-       ]));
+  if (payment2Result.success) {
+    console.log(chalk.yellow(`\n  ⚠️  Second payment succeeded unexpectedly — budget not enforced. MAX_SPEND may be too high.\n`));
+    await waitForKeypress("Continue to transaction summary");
+  } else {
+    console.log(chalk.green(`\n  🛡️  Second payment rejected: Budget exceeded: `)+chalk.bgRed.white(`$500.00 > ${formatUsd(env.maxSpend)} spend limit\n`));
+    await printStateChange("Proof Invalid, Payment Rejected", [
+      { label: "Condition", value: formatCondition(env.maxSpend, "$500.00", false) },
+      { label: "Witness", value: payment2Witness },
+      { label: "Proof", value: "^rFailed^: (✓ Expected)" },
+      { label: "Content", value: "-" },
+    ]);
+  }
 
   // ── Phase 8: Proof summary with blockchain events ───────────────
   displayPhaseBanner("Phase 8: Transaction Summary", "green");
