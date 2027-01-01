@@ -73,7 +73,7 @@ const verifyWithLemma = async (
   docHash: string,
 ): Promise<AttestationResult> => {
   const verified = await fetch(
-    `${client.apiBase ?? ""}/v1/verified-attributes/query`,
+    `${client.apiBase}/v1/verified-attributes/query`,
     {
       method: "POST",
       headers: {
@@ -86,7 +86,7 @@ const verifyWithLemma = async (
     .then((res) => res.json() as Promise<Record<string, unknown>>)
     .then((data) => {
       const results = data.results as ReadonlyArray<Record<string, unknown>>;
-      const hasProof = R.isNotEmpty(results) && !R.isNil(R.head(results)?.proof);
+      const hasProof = R.isNotEmpty(results) && !R.isNil(R.head(results).proof);
       return { docHash, verified: hasProof, rawResponse: data };
     })
     .catch((error: unknown) => {
@@ -104,9 +104,9 @@ export const verifyAttestation = async (
   const docHash = extractDocHash(response);
 
   const noAttestation = R.isNil(docHash);
-  noAttestation
-    ? console.log(chalk.yellow("\n⚠️  No attestation (docHash) in response — skipping verification"))
-    : undefined;
+  if (noAttestation) {
+    console.log(chalk.yellow("\n⚠️  No attestation (docHash) in response — skipping verification"));
+  }
 
   const handleMissing = (): AttestationResult => ({
     docHash: "none",
@@ -114,17 +114,19 @@ export const verifyAttestation = async (
     error: "No attestation field in API response",
   });
 
-  const handlePresent = async (): Promise<AttestationResult> => {
+  const handlePresent = async (presentDocHash: string): Promise<AttestationResult> => {
     const client = create({ apiBase: env.lemmaApiBase, apiKey: env.lemmaApiKey });
-    const result = await verifyWithLemma(client, docHash!);
+    const result = await verifyWithLemma(client, presentDocHash);
 
     const verificationText = result.verified
       ? "Attestation verified — this financial data is certified"
       : "Attestation could not be verified";
 
-    result.verified
-      ? console.log(chalk.green(`\n  ✓ ${verificationText} (docHash: ${docHash})`))
-      : console.log(chalk.yellow(`\n  ⚠️  ${verificationText} (docHash: ${docHash})`));
+    if (result.verified) {
+      console.log(chalk.green(`\n  ✓ ${verificationText} (docHash: ${presentDocHash})`));
+    } else {
+      console.log(chalk.yellow(`\n  ⚠️  ${verificationText} (docHash: ${presentDocHash})`));
+    }
 
     await typewriter(`  ${verificationText}`, { delay: 30 });
     console.log();
@@ -137,14 +139,14 @@ export const verifyAttestation = async (
       console.log(chalk.dim(`\n  Oracle Verification Response:\n${summaryJson}\n`));
     }
 
-    result.error
-      ? console.log(chalk.yellow(`     Error: ${result.error}`))
-      : undefined;
+    if (result.error) {
+      console.log(chalk.yellow(`     Error: ${result.error}`));
+    }
 
     return result;
   };
 
-  return noAttestation ? handleMissing() : handlePresent();
+  return noAttestation ? handleMissing() : handlePresent(docHash);
 };
 
 // ── Blockchain event queries ──────────────────────────────────────────
@@ -257,22 +259,22 @@ export const queryBlockchainEvents = async (
 ): Promise<ReadonlyArray<BlockchainEvent>> => {
   const noRpc = R.isNil(rpcUrl) || R.isEmpty(rpcUrl);
 
-  noRpc
-    ? console.log(chalk.dim("\n  RPC URL not configured — skipping on-chain event display"))
-    : undefined;
+  if (noRpc) {
+    console.log(chalk.dim("\n  RPC URL not configured — skipping on-chain event display"));
+  }
 
   const fetchEvents = async (url: string): Promise<ReadonlyArray<BlockchainEvent>> => {
     const [registered, settled] = await Promise.all([queryDocumentRegistered(url, docHash), queryProofSettled(url, docHash)]);
     return [...registered, ...settled];
   };
 
-  return noRpc ? [] : fetchEvents(rpcUrl!);
+  return noRpc ? [] : fetchEvents(rpcUrl);
 };
 
 export const displayBlockchainEvents = (events: ReadonlyArray<BlockchainEvent>): void => {
-  R.isEmpty(events)
-    ? console.log(chalk.dim("  No on-chain events found."))
-    : undefined;
+  if (R.isEmpty(events)) {
+    console.log(chalk.dim("  No on-chain events found."));
+  }
 
   const displayEvent = (event: BlockchainEvent): void => {
     console.log(`  ${chalk.cyan(event.eventName)}`);

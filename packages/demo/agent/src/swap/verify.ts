@@ -230,7 +230,7 @@ const addressField = (address: string): string => BigInt(address).toString();
 export const publicInputsOf = (
   proof: ProveOutput,
 ): SwapProofPublicInputs => {
-  const values = proof.inputs as ReadonlyArray<string>;
+  const values = proof.inputs;
   return PUBLIC_ORDER.reduce(
     (acc, name) => ({ ...acc, [name]: values[PUBLIC_ORDER.indexOf(name)] }),
     {} as SwapProofPublicInputs,

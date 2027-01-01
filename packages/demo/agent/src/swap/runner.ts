@@ -132,9 +132,8 @@ export const runGatedSwap = async (
             // 20% headroom over the estimate (approvals are cheap but tight).
             gas: (gas * 12n) / 10n,
             nonce,
-            ...(fees.maxFeePerGas !== undefined
-              ? { maxFeePerGas: fees.maxFeePerGas, maxPriorityFeePerGas: fees.maxPriorityFeePerGas ?? 0n }
-              : { gasPrice: fees.gasPrice ?? 0n }),
+            maxFeePerGas: fees.maxFeePerGas,
+            maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
           })),
           ),
       );
@@ -194,7 +193,7 @@ export const runGatedSwap = async (
       address: account.address,
       provider: { request: () => Promise.reject(new Error("rpc not used")) },
       signTypedData: (params) =>
-        account.signTypedData(params as never),
+        account.signTypedData(params),
       signTransaction: (params) => account.signTransaction(params as never),
     },
     {
@@ -230,13 +229,10 @@ export const runGatedSwap = async (
     // Fill fees, then sign through the gate. The gate resolves the intent for
     // every signature, so the swap tx is gated the same as the permit.
     const ready = await prepared(swapRes.swap);
-    const signed = await gated.signTransaction?.({
+    const signed = await gated.signTransaction({
       ...ready,
       chainId,
-    } as unknown as Readonly<Record<string, unknown>>);
-    if (signed === undefined) {
-      return { ok: false, stage: "send", reason: "no signed transaction" };
-    }
+    });
     const txHash = await wallet.sendRawTransaction({ serializedTransaction: signed as Hex });
     return {
       ok: true,
