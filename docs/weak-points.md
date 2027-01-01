@@ -14,13 +14,13 @@ submission text** means weakening the claim and writing it honestly.
 
 ## A. Privacy and selective disclosure
 
-### A1. Proof generation goes through the Lemma API (the witness is sent to the server) ★ most important
-- `prover.prove(client, { circuitId, witness })` sends the non-public inputs
-  to the service. On the generation side, "reveals nothing" does not hold.
-  Selective disclosure on the verification side does hold.
-- **Draw the line / future work**: "The current prove goes through the Lemma
-  API. Local proving with snarkjs on the signer side is not wired." The top
-  future-work item.
+### A1. Proof generation is local; only circuit metadata and artifacts are fetched
+- **Wired (corrected)**: `prover.prove(client, { circuitId, witness })` in
+  `@lemmaoracle/sdk` runs snarkjs in the caller's own process. The `client`
+  is used to fetch the circuit metadata, and the wasm/zkey are downloaded.
+  The witness is not sent to the service.
+- An earlier version of this note said the witness goes through the Lemma API.
+  That was wrong. What remains is the runtime dependence described in C3.
 
 ### A2. `credentialCommitmentPublic` is fixed, so proofs are linkable
 - All proofs of the same agent carry the same commitment. Lining up
@@ -128,7 +128,7 @@ submission text** means weakening the claim and writing it honestly.
   `0xC1a0618766238B4f4A3adB58cEBe71bFB4533430`. The demo also checks the
   proof's public binding locally.
 
-### C3. Runtime dependence on Lemma / IPFS (same root as A1)
+### C3. Runtime dependence on Lemma / IPFS
 - **Draw the line / future work**: circuit metadata comes from the Lemma API
   and the wasm/zkey from IPFS; the Groth16 computation itself runs locally
   with snarkjs. The first run needs the network to fetch the artifacts.
@@ -153,7 +153,8 @@ To wire on the demo side (outside those PRs' scope; the next step):
 - C1 supplying the registry
 
 Draw the line in the submission text and README:
-- A1/C3 prove goes through the Lemma API (local proving is future work)
+- C3 the first run fetches circuit metadata and wasm/zkey over the network
+  (proving itself is local, see A1)
 - B1 gate and key in the same process (separation is future work)
 - B5 the hook layer is a checkpoint; the enforcement base is the signer
   gate, and the hook config and approval ledger live where the agent cannot
