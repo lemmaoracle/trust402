@@ -24,12 +24,13 @@ const SPINNER_INTERVAL_MS = 80;
 let sigintHandlerInstalled = false;
 
 const installSigintHandler = (): void => {
-  sigintHandlerInstalled
-    ? undefined
-    : (process.on("SIGINT", () => {
-        process.stdout.write("\n");
-        process.exit(130);
-      }), sigintHandlerInstalled = true);
+  if (!sigintHandlerInstalled) {
+    process.on("SIGINT", () => {
+      process.stdout.write("\n");
+      process.exit(130);
+    });
+    sigintHandlerInstalled = true;
+  }
 };
 
 // ── displayPhaseBanner ───────────────────────────────────────────────────
@@ -133,12 +134,15 @@ const waitForEnterOnAlternateScreen = (): Promise<void> =>
   new Promise((resolve) => {
     term.grabInput({ safe: true });
     term.on("key", function handleKey(name: string) {
-      name === "CTRL_C"
-        ? (term.fullscreen(false), process.exit(130))
-        : undefined;
-      name === "ENTER" || name === "q"
-        ? (term.off("key", handleKey), term.grabInput(false), resolve())
-        : undefined;
+      if (name === "CTRL_C") {
+        term.fullscreen(false);
+        process.exit(130);
+      }
+      if (name === "ENTER" || name === "q") {
+        term.off("key", handleKey);
+        term.grabInput(false);
+        resolve();
+      }
     });
   });
 
@@ -212,7 +216,7 @@ export const asyncSpinner = async <T>(
   const cleanupError = (error: unknown): Promise<never> => {
     clearInterval(interval);
     process.stdout.write(`\r  ${chalk.red("✗")} ${label}\n`);
-    return Promise.reject(error);
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
   };
 
   return operation().then(cleanup, cleanupError);

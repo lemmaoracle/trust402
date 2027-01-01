@@ -71,13 +71,13 @@ const buildPaymentGate = (maxSpend: number): PaymentGate => ({
 });
 
 const decodePaymentRequired = (header: string | null): PaymentRequiredResponse | null => {
-  const raw = header
-    ? (() => {
-      try { return JSON.parse(atob(header)); }
-      catch { return null; }
-    })()
-    : null;
-  return raw as PaymentRequiredResponse | null;
+  if (!header) return null;
+  try {
+    const parsed: unknown = JSON.parse(atob(header));
+    return parsed as PaymentRequiredResponse;
+  } catch {
+    return null;
+  }
 };
 
 const describeX402Error = (error: string | undefined): string =>
@@ -119,7 +119,7 @@ export const executeProofGatedPayment = async (
   const gate = buildPaymentGate(env.maxSpend);
 
   console.log(chalk.cyan(`\n💳 Executing proof-gated payment: ${method} ${url}`));
-  console.log(`   Gate: role=${gate.role}, maxSpend=${gate.maxSpend}\n`);
+  console.log(`   Gate: role=${gate.role}, maxSpend=${String(gate.maxSpend)}\n`);
 
   const proofOptions: WrapFetchWithProofOptions = {
     onProofResult,
@@ -142,9 +142,9 @@ export const executeProofGatedPayment = async (
 
     const paymentRequired = decodePaymentRequired(response.headers.get("payment-required"));
 
-    !ok && paymentRequired
-      ? console.error(chalk.dim(`  x402 error: ${paymentRequired.error ?? "unknown"}, payTo: ${paymentRequired.accepts?.[0]?.payTo ?? "none"}`))
-      : undefined;
+    if (!ok && paymentRequired) {
+      console.error(chalk.dim(`  x402 error: ${paymentRequired.error ?? "unknown"}, payTo: ${paymentRequired.accepts?.[0]?.payTo ?? "none"}`));
+    }
 
     const isError = !ok;
     const data = isError ? null : json as ApiResponse;
@@ -162,7 +162,7 @@ export const executeProofGatedPayment = async (
       data: null,
       success: false,
       error: message,
-    } as PaymentResult;
+    };
   });
 
   return result;

@@ -54,20 +54,21 @@ const formatMissing = (missing: ReadonlyArray<RequiredVar>): string =>
 export const validateEnv = (): EnvConfig => {
   const missing = missingVars(REQUIRED_VARS);
 
-  R.isNotEmpty(missing)
-    ? (console.error("Missing required environment variables:\n" + formatMissing(missing)), process.exit(1))
-    : undefined;
+  if (R.isNotEmpty(missing)) {
+    console.error("Missing required environment variables:\n" + formatMissing(missing));
+    process.exit(1);
+  }
 
   return {
-    resourceUrl: process.env.RESOURCE_URL!,
-    lemmaApiKey: process.env.LEMMA_API_KEY!,
-    agentPrivateKey: process.env.AGENT_PRIVATE_KEY!,
+    resourceUrl: process.env.RESOURCE_URL ?? "",
+    lemmaApiKey: process.env.LEMMA_API_KEY ?? "",
+    agentPrivateKey: process.env.AGENT_PRIVATE_KEY ?? "",
     artifactPath: process.env.ARTIFACT_PATH ?? "./artifact.json",
     maxSpend: Number(process.env.MAX_SPEND ?? 1000),
     lemmaApiBase: process.env.LEMMA_API_BASE ?? "https://workers.lemma.workers.dev",
     agentId: process.env.AGENT_ID ?? process.env.AGENT_ENS_NAME ?? "agent.trust402.eth",
     issuerId: process.env.ISSUER_ID ?? process.env.ISSUER_ENS_NAME ?? "issuer.trust402.eth",
-    holderPublicKey: process.env.HOLDER_PUBLIC_KEY!,
+    holderPublicKey: process.env.HOLDER_PUBLIC_KEY ?? "",
     baseSepoliaRpcUrl: process.env.BASE_SEPOLIA_RPC_URL,
     unichainSepoliaRpcUrl:
       process.env.UNICHAIN_SEPOLIA_RPC_URL ?? "https://sepolia.unichain.org",

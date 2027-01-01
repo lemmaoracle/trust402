@@ -98,7 +98,7 @@ export type SwapResponse = Readonly<{
 
 export type SwapStatus = Readonly<{
   swapId?: string;
-  status: "PENDING" | "SUCCESS" | "FAILED" | string;
+  status: string;
   txHash?: string;
 }>;
 
@@ -130,7 +130,7 @@ const post = <T>(
   }).then(async (res) => {
     const text = await res.text();
     if (!res.ok) {
-      throw new Error(`Trading API ${path} ${res.status}: ${text}`);
+      throw new Error(`Trading API ${path} ${String(res.status)}: ${text}`);
     }
     return JSON.parse(text) as T;
   });

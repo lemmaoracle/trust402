@@ -83,7 +83,7 @@ export const delegationContract = (
 /** Phase 3: the agent noticing the detergent is low. */
 export const stockLine = (item: string, loads: number, of: number, note: string): void => {
   const meter = bar(loads, of, 8, "▓", "░");
-  console.log(`  ${chalk.cyan(item)} ${meter} ${loads} loads left — ${note}`);
+  console.log(`  ${chalk.cyan(item)} ${meter} ${String(loads)} loads left — ${note}`);
 };
 
 /** Phase 5: the quote + intent card. Returns the rows so it can be reprinted. */
