@@ -94,7 +94,7 @@ const createTestCredential = (env: EnvConfig): AgentCredential => {
     roles: ["purchaser"],
     issuerId: env.issuerId,
     spendLimit: env.maxSpend,
-    paymentPolicy: `auto-approve-below-limit (${env.maxSpend} = ${formatUsd(env.maxSpend)})`,
+    paymentPolicy: `auto-approve-below-limit (${env.maxSpend.toString()} = ${formatUsd(env.maxSpend)})`,
   });
 
   return result.valid
@@ -181,9 +181,9 @@ const generateArtifact = async (env: EnvConfig): Promise<IdentityArtifact> => {
 
   // ── Step 4: Submit (publish proof to oracle) ──────────────────────
   const hasProof = proofResult.proof !== "";
-  hasProof
-    ? console.log(chalk.cyan("    Submitting proof to oracle..."))
-    : undefined;
+  if (hasProof) {
+    console.log(chalk.cyan("    Submitting proof to oracle..."));
+  }
   const submitResult = hasProof
     ? await submitIdentity(client, registerResult.docHash, proofResult).catch((err: unknown) => {
         console.log(chalk.yellow(`    ⚠ Oracle submission failed: ${err instanceof Error ? err.message : String(err)}`));
@@ -235,9 +235,9 @@ export const loadOrPromptArtifact = async (env: EnvConfig): Promise<IdentityArti
   const artifact = readArtifactFile(env.artifactPath);
 
   const artifactFound = !R.isNil(artifact);
-  artifactFound
-    ? console.log(chalk.green(`  ✓ IdentityArtifact loaded from ${env.artifactPath}`))
-    : undefined;
+  if (artifactFound) {
+    console.log(chalk.green(`  ✓ IdentityArtifact loaded from ${env.artifactPath}`));
+  }
 
   const handleMissing = async (): Promise<IdentityArtifact> => {
     displayArtifactExplanation();

@@ -135,7 +135,9 @@ const runSuccess = async (
       return true;
     },
   );
-  agent ? console.log(chalk.dim("  Read: swap-integration · decision_origin=autonomous")) : undefined;
+  if (agent) {
+    console.log(chalk.dim("  Read: swap-integration · decision_origin=autonomous"));
+  }
   await agentThinking();
   await say("  Converting treasury WETH to USDC, then paying the restock store.", mode);
   await p.hold("Continue");
@@ -152,12 +154,14 @@ const runSuccess = async (
     trade.ok ? `intent-bound proof · ${usd(Number(trade.usdAmount))} ≤ ${usd(capCents)}` : (trade.reason ?? "rejected"),
     mode,
   );
-  trade.ok
-    ? await tickThrough(
-        ["Proof bound to this intent (swap-intent-v5)", "Signature made by the gated signer", "Swap sent on Unichain Sepolia"],
-        mode,
-      )
-    : await tickThrough(["Did not proceed"], mode);
+  if (trade.ok) {
+    await tickThrough(
+      ["Proof bound to this intent (swap-intent-v5)", "Signature made by the gated signer", "Swap sent on Unichain Sepolia"],
+      mode,
+    );
+  } else {
+    await tickThrough(["Did not proceed"], mode);
+  }
 
   if (trade.ok && trade.txHash !== undefined) {
     console.log(chalk.green(`  tx ${shortAddr(trade.txHash)} — success`));

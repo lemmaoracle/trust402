@@ -22,24 +22,22 @@ const createSpendLimitExceededPayload = (
   timestamp: Date.now(),
 });
 
-const postWebhook = async (
+const postWebhook = (
   webhookUrl: string,
   payload: KeeperHubEvent,
   apiKey?: string,
-): Promise<void> => {
-  try {
-    await fetch(webhookUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(apiKey ? { "Authorization": `Bearer ${apiKey}` } : {}),
-      },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    // Fire-and-forget: silently ignore errors
-  }
-};
+): Promise<void> =>
+  fetch(webhookUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(apiKey ? { "Authorization": `Bearer ${apiKey}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  }).then(
+    (_response: Response) => undefined,
+    (_error: unknown) => undefined,
+  );
 
 /**
  * Send a spend limit exceeded event to KeeperHub Webhook.
@@ -57,10 +55,11 @@ export const notifyKeeperHub = (
   attempted: number,
   apiKey?: string,
 ): Promise<void> => {
-  if (!isNonEmptyString(webhookUrl)) {
-    return Promise.resolve();
-  }
-
-  const payload = createSpendLimitExceededPayload(agentId, spendLimit, attempted);
-  return postWebhook(webhookUrl, payload, apiKey);
+  return isNonEmptyString(webhookUrl)
+    ? postWebhook(
+        webhookUrl,
+        createSpendLimitExceededPayload(agentId, spendLimit, attempted),
+        apiKey,
+      )
+    : Promise.resolve();
 };

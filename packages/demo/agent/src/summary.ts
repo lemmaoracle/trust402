@@ -36,9 +36,9 @@ const displayAttestationSummary = (result: AttestationResult, _env: EnvConfig): 
   console.log(chalk.cyan("\n━━━ Attestation Summary ━━━\n"));
   console.log(`  docHash: ${result.docHash}`);
   console.log(`  Verified: ${result.verified ? chalk.bgGreen.black.bold(" ✓ Yes ") : chalk.bgRed.white.bold(" ✗ No ")}`);
-  result.error
-    ? console.log(`  Error: ${result.error}`)
-    : undefined;
+  if (result.error) {
+    console.log(`  Error: ${result.error}`);
+  }
 };
 
 const displayFinancialData = (data: ApiResponse): void => {
@@ -75,9 +75,9 @@ const displayBlockchainEventSection = async (
 
   console.log(chalk.cyan("\n━━━ Blockchain Event Logs ━━━\n"));
 
-  R.isEmpty(events)
-    ? console.log(chalk.dim("  No on-chain events found or RPC URL not configured."))
-    : undefined;
+  if (R.isEmpty(events)) {
+    console.log(chalk.dim("  No on-chain events found or RPC URL not configured."));
+  }
 
   const displayEvent = (event: BlockchainEvent): void => {
     console.log(`  ${chalk.cyan(event.eventName)}`);
@@ -105,9 +105,9 @@ export const displaySummary = async (
   displayProofSummary();
 
   displaySuccessfulPayment();
-  payment1Result.success && !R.isNil(data)
-    ? displayFinancialData(data)
-    : undefined;
+  if (payment1Result.success && !R.isNil(data)) {
+    displayFinancialData(data);
+  }
   displayAttestationSummary(attestationResult, env);
 
   displayFailedPayment(env);

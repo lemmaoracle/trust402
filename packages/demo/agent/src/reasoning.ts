@@ -7,7 +7,7 @@
  */
 
 import chalk from "chalk";
-import { waitForKeypress, typewriter } from "./tui.js";
+import { typewriter } from "./tui.js";
 
 const QUERY_1 = "Q1 2026 financial report for Example Corp";
 const QUERY_2 = "Sign master service agreement with Example Corp";
