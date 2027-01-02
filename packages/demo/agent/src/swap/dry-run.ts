@@ -19,7 +19,6 @@ import { intentFromQuote } from "./intent.js";
 import { verifySwapGate, type SwapVerifyContext } from "./verify.js";
 import type { IdentityArtifact } from "@trust402/protocol";
 import { swapIntentBinding } from "@trust402/roles";
-import type { PaymentGate } from "@trust402/roles";
 
 const BN254 = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 

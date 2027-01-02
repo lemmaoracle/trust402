@@ -1,4 +1,5 @@
 import type { LemmaClient } from "@lemmaoracle/sdk";
+import * as R from "ramda";
 import type { PaymentGate } from "@trust402/roles";
 import type { IdentityArtifact, ProveRoleResult } from "./types.js";
 import { proveRoleFromArtifact } from "./prove-role-from-artifact.js";
@@ -46,12 +47,10 @@ const proceedToFetch = (
 const invokeCallback = (
   onProofResult: ((result: ProveRoleResult) => void) | undefined,
   result: ProveRoleResult,
-): ProveRoleResult => {
-  // imperative: invoking the caller's side-effecting observer — boundary
-  // eslint-disable-next-line functional/no-expression-statements
-  onProofResult?.(result);
-  return result;
-};
+): ProveRoleResult =>
+  onProofResult === undefined
+    ? result
+    : R.tap(onProofResult)(result);
 
 const buildPaymentFetch = (
   baseFetch: FetchLike,
