@@ -103,16 +103,7 @@ const loadRegisteredDocs = (baseDir: string): Readonly<Record<string, string>> =
 
 const registeredDocs = loadRegisteredDocs(__dirname);
 
-const warnAndContinue = (
-  next: () => Promise<void>,
-  message: string,
-): Promise<true> =>
-  Promise.resolve()
-    .then((_: unknown) => {
-      console.warn(message);
-    })
-    .then((_: unknown) => next())
-    .then((_: unknown) => true as const);
+const PAY_TO_MISSING = "PAY_TO_ADDRESS is not set; refusing to serve paid endpoints without payment";
 
 // ── x402 route configuration ───────────────────────────────────────────
 
@@ -161,10 +152,6 @@ const app = new Hono<{ Bindings: Env }>();
 const _middleware = app.use("*", async (c: Context<{ Bindings: Env }, "*">, next: Next) => {
   const payTo = process.env.PAY_TO_ADDRESS ?? "";
 
-  const _continued = R.isEmpty(payTo)
-    ? await warnAndContinue(next, "PAY_TO_ADDRESS not set, skipping x402 middleware")
-    : undefined;
-
   // Use OpenX402 (no auth required) unless CDP keys are provided
   const hasCdpKeys = R.isNotEmpty(process.env.CDP_API_KEY_ID ?? "") && R.isNotEmpty(process.env.CDP_API_KEY_SECRET ?? "");
 
@@ -192,7 +179,7 @@ const _middleware = app.use("*", async (c: Context<{ Bindings: Env }, "*">, next
   const routes = buildRoutes(payTo);
   const middleware: MiddlewareHandler<{ Bindings: Env }> =
     paymentMiddleware(routes, resourceServer);
-  return middleware(c, next);
+  return R.isEmpty(payTo) ? c.json({ error: PAY_TO_MISSING }, 500) : middleware(c, next);
 });
 
 // ── GET /ir/:reportId ──────────────────────────────────────────────────
@@ -249,6 +236,10 @@ const _healthRoute = app.get("/", (c) =>
 const PORT = Number(process.env.PORT ?? 3001);
 
 const start: () => void = (_?: unknown): void => {
+  (R.isEmpty(process.env.PAY_TO_ADDRESS ?? "") ? [PAY_TO_MISSING] : []).forEach((message: string) => {
+    console.error(message);
+    const _exited: never = process.exit(1);
+  });
   console.log(`Trust402 demo resource server starting on port ${PORT.toString()}`);
   console.log(`Endpoints:`);
   console.log(`  GET /ir/:reportId  — Corporate IR financial data ($0.01 USDC)`);
