@@ -71,7 +71,7 @@ const readBalances = async (address: `0x${string}`): Promise<ScenarioBalances> =
   ]);
   const wethEth = Number(formatEther(weth));
   return {
-    weth: `${wethEth.toFixed(4)}`,
+    weth: wethEth.toFixed(4),
     usd: usd(Math.round(wethEth * 30000 * 100)),
     usdc: formatUnits(usdc, 6),
   };
@@ -155,14 +155,14 @@ const main = async (): Promise<void> => {
   };
 
   const preTool =
-    DRY || liveArtifact === undefined
+    DRY || liveArtifact === undefined || lemma === undefined
       ? undefined
       : createDemoPreToolGate({
           cfg,
           account: account.address,
           artifact: liveArtifact,
           gate,
-          lemmaClient: lemma!,
+          lemmaClient: lemma,
           approvals,
           onIntentReady: async (intent, intentHash) => {
             if (!showIntentCard) return;
@@ -176,8 +176,8 @@ const main = async (): Promise<void> => {
           },
           submitProof: (proof) =>
             submitSwapProof(
-              lemma!,
-              liveArtifact!.docHash,
+              lemma,
+              liveArtifact.docHash,
               proof,
               cfg.chainId,
             ),
@@ -213,7 +213,8 @@ const main = async (): Promise<void> => {
         ...(over ? { reason: "UNSATISFIABLE_WITNESS" } : { txHash: `0x${"d".repeat(64)}` }),
       };
     }
-    const decision = await preTool!.evaluateSwapToolCall({
+    const activePreTool = preTool ?? fail("pre-tool gate unavailable");
+    const decision = await activePreTool.evaluateSwapToolCall({
       tool: "mcp__uniswap__swap",
       args: {
         tokenIn: WETH_UNICHAIN_SEPOLIA,
@@ -226,7 +227,7 @@ const main = async (): Promise<void> => {
         ok: false,
         stage: "gate",
         reason:
-          usdCents > CAP_CENTS && decision.allow === false &&
+          usdCents > CAP_CENTS && !decision.allow &&
           decision.code === "PROOF_FAILED"
             ? "UNSATISFIABLE_WITNESS"
             : decision.allow
@@ -257,21 +258,21 @@ const main = async (): Promise<void> => {
     const run = await runGatedSwap(
       {
         cfg,
-        privateKey: (("0x" + process.env.AGENT_PRIVATE_KEY!.replace(/^0x/, "")) as `0x${string}`),
+        privateKey: (("0x" + (process.env.AGENT_PRIVATE_KEY ?? "").replace(/^0x/, "")) as `0x${string}`),
         rpcUrl: process.env.UNICHAIN_SEPOLIA_RPC_URL ?? "https://sepolia.unichain.org",
-        artifact: liveArtifact!,
+        artifact: liveArtifact,
         gate,
         ledger: ledgerFrom(path.join(REPO, ".swap", "ledger.json")),
         approvals,
         verify: (intent, intentHash, proof) =>
           verifySwapGate(
             {
-              artifact: liveArtifact!,
+              artifact: liveArtifact,
               gate,
               agentAddress: account.address,
               registry: {
                 lookup: () =>
-                  liveArtifact!.commitOutput.root as `0x${string}`,
+                  liveArtifact.commitOutput.root as `0x${string}`,
               },
             },
             intent,
@@ -323,9 +324,11 @@ const main = async (): Promise<void> => {
     console.log("");
     console.log(chalk.dim(`  ── Lemma verification ${"─".repeat(38)}`));
     console.log(`  ${chalk.dim("•")} Verification ID   ${vrfId}`);
+    const columns = process.stdout.columns;
+    const width = Number.isFinite(columns) ? columns : 80;
     const urlWidth = Math.max(
       20,
-      (process.stdout.columns ?? 80) - "  ✓ Verification tx   ".length,
+      width - "  ✓ Verification tx   ".length,
     );
     await asyncSpinner(
       "Verification tx",
